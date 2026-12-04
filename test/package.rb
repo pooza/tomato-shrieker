@@ -87,6 +87,21 @@ module TomatoShrieker
       assert_include(entry, 'hooks.slack.com')
     end
 
+    # 🔴 4.22.1: Tsunagal の webhook（matrix-webhook）は `/webhook/{token}` でパスが資格情報。
+    # POST のログ行（`url:`）と例外メッセージ（run_log・Sentry）の両方で落ちること。
+    def test_masks_tsunagal_webhook_token
+      url = 'https://tsunagal.net/webhook/TSUNAGALSECRET'
+      entry = Logger.new.send(:create_entry, {method: 'POST', url:})
+
+      assert_not_include(entry, 'TSUNAGALSECRET')
+      assert_include(entry, 'tsunagal.net')
+
+      message = Package.error_message(Ginseng::GatewayError.new("Bad response 502 (#{url})"))
+
+      assert_not_include(message, 'TSUNAGALSECRET')
+      assert_include(message, 'Bad response 502', '診断に要る情報は残す')
+    end
+
     # ⚠ 不正なバイト列でもマスクごと素通りしないこと (#518 / #1469 の族)。
     # to_utf8 の後にマスクを通しているかを見る。
     def test_error_message_masks_broken_bytes
