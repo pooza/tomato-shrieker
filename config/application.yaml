@@ -53,8 +53,13 @@ logger:
   #
   # ⚠ ginseng-core の既定にも同じ値が入っているので、ここは「本アプリが何を
   # 秘密とみなしているか」を明示するためのもの。既定に頼らず書いておく。
+  #
+  # Tsunagal の webhook（matrix-webhook）も POST /webhook/{token} で、パスの
+  # token が資格情報になる。4.22.0 までは載っておらず、POST のログ行の url: に
+  # 平文で出ていた（4.22.1 のリリース前検証で発見）。
   mask_url_paths:
     - /mulukhiya/webhook/
+    - /webhook/
 package:
   authors:
     - Tatsuya Koishi
@@ -63,7 +68,7 @@ package:
     - tkoishi@b-shock.co.jp
   license: MIT
   url: https://github.com/pooza/tomato-shrieker
-  version: 4.22.0
+  version: 4.22.1
 nostr:
   # リレーが `OK`（NIP-20）を返すまで待つ秒数。返らなければそのリレーは失敗 (#1479)。
   publish:
