@@ -184,7 +184,7 @@ properties:
                   - type: integer
                     minimum: 0
                   - type: string
-                    pattern: '\A(?=.*[1-9])((\d+(\.\d+)?[smhdwMy])+|\d+(\.\d+)?)\z'
+                    pattern: '\A((\d+(\.\d+)?[smhdwMy])+|\d+(\.\d+)?)\z'
       google:
         type: boolean
       text:
@@ -226,7 +226,7 @@ properties:
           - type: integer
             minimum: 0
           - type: string
-            pattern: '\A(?=.*[1-9])((\d+(\.\d+)?[smhdwMy])+|\d+(\.\d+)?)\z'
+            pattern: '\A((\d+(\.\d+)?[smhdwMy])+|\d+(\.\d+)?)\z'
       github:
         type: object
         additionalProperties: false

@@ -55,6 +55,18 @@ module TomatoShrieker
       end
     end
 
+    # ⚠ コマンドの締切は 0 で締切なし（#1703）なので、文字列の 0 も通す（#1844 の Codex P2）。
+    def test_zero_command_timeout_string_is_ok
+      ['0', '0s', 0].each do |value|
+        [
+          {'command' => ['echo'], 'timeout' => value},
+          {'ical' => {'command' => ['echo'], 'timeout' => value}},
+        ].each do |source|
+          assert_empty(schema_errors('source' => source, 'dest' => HOOKS), source.to_json)
+        end
+      end
+    end
+
     # #1781: pattern 違反の指摘に設定値を載せない（json-schema は値をそのまま入れる）。
     def test_pattern_error_hides_value
       errors = SourceValidator.validate('source' => {'feed' => 'https://example.com/f'}, 'dest' => HOOKS,
