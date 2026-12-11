@@ -248,6 +248,7 @@ WebhookShrieker → モロヘイヤの URL は `POST /mulukhiya/webhook/{digest}
   - 締切が来たら子のプロセスグループへ TERM → 2 秒の猶予 → KILL（pooza/ginseng-core#684）。その run は `Timeout::Error` の取得段の失敗になる
   - ⚠ 4.17.x までは締切が無く、戻らないコマンドはそのソースの以後の実行を塞いでいた（`overlap: false` なので発火はスキップされ続け、IcalendarSource のリマインドもコマンドの直列化で待たされる）
   - ⚠ `sudo` で別のユーザーへ降りた子・`setsid` でグループを抜けた子孫は止められない。締切で戻りはするが、相手は動き続ける
+- 🔴 **コマンドの出力には上限がある (#1829)。**`/command/max_bytes`（既定 1 MiB・stdout / stderr のそれぞれ・ソースごとには変えられない）。超えたら締切と同じく子のプロセスグループを止め、その run は `Ginseng::TooLargeError` の取得段の失敗になる（文言にコマンドも出力も載らない）
 
 ## 暗号化
 
