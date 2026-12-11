@@ -260,6 +260,8 @@ module TomatoShrieker
         {'news' => {'phrase' => 'a', 'cleaner' => {'url' => 'localhost:3000/clean'}}},
         {'feed' => 'https:SECRET@example.com/feed'},
         {'ical' => 'webcal:example.com/a.ics'},
+        # ⚠ `^` だと 2 行目の正しい URL で通っていた（4.23.0 リリース前レビュー）。
+        {'feed' => "https:SECRET@example.com/feed\nhttps://example.com/feed"},
       ].each do |source|
         errors = SourceValidator.validate('source' => source, 'dest' => dest)
 

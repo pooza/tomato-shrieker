@@ -47,7 +47,8 @@ ssh oscura '
   # ⚠ `attachment dropped` / `tags not attached`（4.15.0）は、投稿は成功として数えるので
   # 監視のどこにも出ない。ここでしか気づけない（直接経路・PieFed 宛が無ければ 0 のはず）
   # ⚠ `enclosure dropped`（#1839）は添付の URL が読めなかったもの。`"job":"remind"` はリマインドの失敗、
-  # `Response body exceeded` は `/http/max_bytes` を超えた取得（どちらも run_log に出ない・#1832）。
+  # `Response body exceeded` は上限を超えた取得（ginseng-core の行・#1832）。フィードなら run の error でもあり、
+  # 添付（99 MiB）なら `attachment dropped` の行と重なる＝件数は目安。
   lines=$(grep -F "tomato-shrieker[$pid]:" "$log")
   for word in "redirect refused" "process identity" "event dropped" "attachment dropped" "enclosure dropped" "tags not attached" "remote tags dropped" "\"job\":\"remind\"" "Response body exceeded"; do
     printf "%s: %s\n" "$word" "$(grep -cF "$word" <<< "$lines")"

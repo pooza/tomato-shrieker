@@ -454,6 +454,15 @@ module TomatoShrieker
       assert_not_include(command.masked('token PaTh/sEcReT+987@x rejected'), 'PaTh/sEcReT+987@x')
     end
 
+    # 4.23.0 リリース前レビュー: UTF-8 として不正な `%XX` を含む宛先でも、コマンドは組める。
+    def test_command_builds_with_invalid_percent_encoding
+      params = secret_params
+      params['dest']['hooks'] = [{'url' => 'https://hook.example.test/webhook/ab%FFcd1234?sig=ef%FEgh5678'}]
+      command = CommandSource.new(params).command
+
+      assert_not_include(command.masked('token ab%FFcd1234 ef%FEgh5678'), 'ab%FFcd1234')
+    end
+
     # ⚠ 検査は登録を止めない（ログに出して、そのまま登録する）。
     def test_register_continues_when_bundle_is_broken
       source = build_secret_source

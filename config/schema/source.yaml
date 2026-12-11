@@ -134,15 +134,15 @@ properties:
       feed:
         type: string
         format: uri
-        pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
+        pattern: '\A[A-Za-z][A-Za-z0-9+.-]*://'
       url:
         type: string
         format: uri
-        pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
+        pattern: '\A[A-Za-z][A-Za-z0-9+.-]*://'
       calendar:
         type: string
         format: uri
-        pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
+        pattern: '\A[A-Za-z][A-Za-z0-9+.-]*://'
       ical:
         # URL、またはコマンド（標準出力を iCalendar として読む・#1691）。
         # ⚠ コマンドの `dir` / `env` は `/source/dir` / `/source/env` ではなくここに書く
@@ -150,7 +150,7 @@ properties:
         oneOf:
           - type: string
             format: uri
-            pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
+            pattern: '\A[A-Za-z][A-Za-z0-9+.-]*://'
           - type: object
             additionalProperties: false
             required:
@@ -246,7 +246,7 @@ properties:
           url:
             type: string
             format: uri
-            pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
+            pattern: '\A[A-Za-z][A-Za-z0-9+.-]*://'
           phrase:
             # ⚠ 空文字・空白だけは NG。判別キー（/source/news/phrase）にはマッチするのに、
             # 検索語の無い URL を読みに行く (#1461)。
@@ -261,7 +261,7 @@ properties:
               url:
                 type: string
                 format: uri
-                pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
+                pattern: '\A[A-Za-z][A-Za-z0-9+.-]*://'
       youtube:
         type: object
         additionalProperties: false
@@ -275,7 +275,7 @@ properties:
               url:
                 type: string
                 format: uri
-                pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
+                pattern: '\A[A-Za-z][A-Za-z0-9+.-]*://'
   dest:
     type: object
     additionalProperties: false
@@ -311,7 +311,7 @@ properties:
           oneOf:
             - type: string
               format: uri
-              pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
+              pattern: '\A[A-Za-z][A-Za-z0-9+.-]*://'
             - type: object
               additionalProperties: false
               required:
@@ -320,7 +320,7 @@ properties:
                 url:
                   type: string
                   format: uri
-                  pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
+                  pattern: '\A[A-Za-z][A-Za-z0-9+.-]*://'
                 # 宛先の種別 (#1493)。省略すると Slack 互換の素の Webhook 扱い。
                 # ⚠ room_id の有無のような暗黙判定はしないので、Tsunagal 宛は
                 # 明示すること。書かないと CW (spoiler_text) が黙って落ちる。
@@ -342,7 +342,7 @@ properties:
           url:
             type: string
             format: uri
-            pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
+            pattern: '\A[A-Za-z][A-Za-z0-9+.-]*://'
           token:
             type: string
       misskey:
@@ -355,7 +355,7 @@ properties:
           url:
             type: string
             format: uri
-            pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
+            pattern: '\A[A-Za-z][A-Za-z0-9+.-]*://'
           token:
             type: string
       line:
@@ -423,7 +423,7 @@ properties:
           url:
             type: string
             format: uri
-            pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
+            pattern: '\A[A-Za-z][A-Za-z0-9+.-]*://'
           tagging:
             type: object
             additionalProperties: false

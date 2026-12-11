@@ -288,8 +288,10 @@ module TomatoShrieker
 
     # ⚠ パスもデコードした形を入れる（#1832）。`/hook/ab%2Bcd` は、子が読んで書き出すと `/hook/ab+cd` になる。
     # ⚠ パスの `+` は空白ではないので `CGI.unescape` でなく `unescapeURIComponent` を使う。
+    # ⚠ UTF-8 として不正な形は落とす（4.23.0 リリース前レビュー）。`%FF` を含むと `secrets=` の `blank?` が
+    # `ArgumentError` を上げ、そのソースのコマンドが毎回組めなくなる。生の形は残るので伏せる力は落ちない。
     def path_decoded_parts(paths)
-      return paths.map {|v| CGI.unescapeURIComponent(v)} - paths
+      return paths.map {|v| CGI.unescapeURIComponent(v)}.select(&:valid_encoding?) - paths
     end
 
     # ⚠ 値だけ入れる。`key=value` の形も値の置換で伏せられ、`status=up` のような短いものは
@@ -297,7 +299,7 @@ module TomatoShrieker
     # ⚠ デコードした形も入れる（#1806）。`?sig=ab%2Bcd` の値は、子が読んで書き出すと `ab+cd` になる。
     def query_secret_parts(query)
       values = query.to_s.split('&').filter_map {|pair| pair.split('=', 2)[1]}
-      return values.flat_map {|v| [v, CGI.unescape(v)]}.uniq
+      return values.flat_map {|v| [v, CGI.unescape(v)]}.select(&:valid_encoding?).uniq
     end
   end
 end
