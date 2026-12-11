@@ -21,8 +21,11 @@ module TomatoShrieker
     # 上がるもの**だけ（パスの移動・https 化）。別のポート・https → http は別のホストと同じく
     # `PublicHost` に掛ける（#1800。ginseng-core 7.1.0 から validator がホップの URI を受け取れる）。
     # 2026-11-07 の本番の実測では、初段で 3xx を返すのは 2 件で、どちらも同じホストだった。
+    # ⚠ **URL は `parse_request_uri`（ginseng-core 7.2.0）で読む（#1839）。**`create_uri` のままだと、
+    # 読めない URL が素の `Addressable::URI::InvalidURIError` で上がり、メッセージにホストや userinfo の
+    # 一部が載る。`parse_request_uri` は `GatewayError` に包み、メッセージを伏せる＝`get` と同じ扱い。
     def get_configured(uri, options = {})
-      uri = create_uri(uri)
+      uri = parse_request_uri(:get, uri)
       options = {max_bytes: self.class.max_bytes}.merge(options)
       return get(uri, options.merge(host_validator: self.class.configured_host_validator(uri)))
     end

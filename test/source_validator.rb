@@ -211,13 +211,29 @@ module TomatoShrieker
       end
     end
 
-    # ⚠ **`host:port/path`（スキームの書き忘れ）は通ってしまう。**`localhost:3000/clean` は
-    # 規格上 `localhost` というスキームの絶対 URI として読める。スキームを http / https に
-    # 絞ると `webcal:` などを弾くので、ここは絞っていない。
-    def test_host_with_port_passes_as_uri
-      source = {'news' => {'phrase' => 'a', 'cleaner' => {'url' => 'localhost:3000/clean'}}}
+    # 🔴 **#1839: `scheme://` の無い URL を弾くこと。**`format: uri` だけでは、スキームの書き忘れ
+    # （`localhost:3000/clean` は `localhost` というスキームの絶対 URI）も、スラッシュの書き忘れ
+    # （`https:SECRET@host/x`）も通る。後者は userinfo がログのマスクを素通りする。
+    # ⚠ 指摘の行に値を出さないこと（資格情報が端末に出る）。
+    def test_uri_without_double_slash_is_ng
+      dest = {'hooks' => ['https://example.com/x']}
 
-      assert_empty(schema_errors('source' => source, 'dest' => {'hooks' => ['https://example.com/x']}))
+      [
+        {'news' => {'phrase' => 'a', 'cleaner' => {'url' => 'localhost:3000/clean'}}},
+        {'feed' => 'https:SECRET@example.com/feed'},
+        {'ical' => 'webcal:example.com/a.ics'},
+      ].each do |source|
+        errors = SourceValidator.validate('source' => source, 'dest' => dest)
+
+        assert_not_empty(errors, source.to_json)
+        errors.each {|v| assert_not_includes(v, 'SECRET')}
+      end
+      errors = SourceValidator.validate(
+        'source' => {'feed' => 'https://example.com/f'}, 'dest' => {'hooks' => ['https:SECRET@example.com/x']},
+      )
+
+      assert_not_empty(errors)
+      errors.each {|v| assert_not_includes(v, 'SECRET')}
     end
 
     # ⚠ 過剰に弾かないこと。本番にある形（ポートつき・`.local`・エンコード済みのクエリ・

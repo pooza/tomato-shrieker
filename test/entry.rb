@@ -237,6 +237,29 @@ module TomatoShrieker
       assert_empty(without_enclosures.enclosures)
     end
 
+    # 🔴 **#1839: 読めない URL は 1 本ずつ落とし、残りは使う。**以前は 1 本でも読めないと全部落ちた。
+    def test_enclosures_skip_unreadable_uri
+      entry = Entry.new
+      entry.values[:enclosure_url] = [
+        'https://feed.example.test/pic/1.png',
+        'https://feed.example.test:99999/pic/2.png',
+        'https://[feed.example.test]/pic/3.png',
+        'https://feed.example.test/pic/4.png',
+      ].to_json
+
+      assert_equal(
+        ['https://feed.example.test/pic/1.png', 'https://feed.example.test/pic/4.png'],
+        entry.enclosures.map(&:to_s),
+      )
+    end
+
+    def test_enclosures_broken_json
+      entry = Entry.new
+      entry.values[:enclosure_url] = '[broken'
+
+      assert_empty(entry.enclosures)
+    end
+
     def test_tags
       # ⚠ ソース側の `dest/tags` と `extra_tags` が合流する。どちらも落とさない。
       # ⚠⚠ `TagContainer#create_tags` が返すのは **`#` 付きの表記**。素の 'test' で

@@ -126,16 +126,23 @@ properties:
     type: object
     additionalProperties: false
     minProperties: 1
+    # 🔴 **URL のキーは `format: uri` に `scheme://` の pattern を添える（#1839）。**
+    # `format: uri` だけでは `https:SECRET@host/x`（スラッシュの書き忘れ）も `localhost:3000/clean`
+    # （スキームの書き忘れ）も絶対 URI として通る。前者は userinfo がログのマスク（`scheme://` の形だけを
+    # 見る）を素通りして平文で出る。⚠ 違反の行から値は落とす（`SourceValidator.readable`）。
     properties:
       feed:
         type: string
         format: uri
+        pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
       url:
         type: string
         format: uri
+        pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
       calendar:
         type: string
         format: uri
+        pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
       ical:
         # URL、またはコマンド（標準出力を iCalendar として読む・#1691）。
         # ⚠ コマンドの `dir` / `env` は `/source/dir` / `/source/env` ではなくここに書く
@@ -143,6 +150,7 @@ properties:
         oneOf:
           - type: string
             format: uri
+            pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
           - type: object
             additionalProperties: false
             required:
@@ -238,6 +246,7 @@ properties:
           url:
             type: string
             format: uri
+            pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
           phrase:
             # ⚠ 空文字・空白だけは NG。判別キー（/source/news/phrase）にはマッチするのに、
             # 検索語の無い URL を読みに行く (#1461)。
@@ -252,6 +261,7 @@ properties:
               url:
                 type: string
                 format: uri
+                pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
       youtube:
         type: object
         additionalProperties: false
@@ -265,6 +275,7 @@ properties:
               url:
                 type: string
                 format: uri
+                pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
   dest:
     type: object
     additionalProperties: false
@@ -300,6 +311,7 @@ properties:
           oneOf:
             - type: string
               format: uri
+              pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
             - type: object
               additionalProperties: false
               required:
@@ -308,6 +320,7 @@ properties:
                 url:
                   type: string
                   format: uri
+                  pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
                 # 宛先の種別 (#1493)。省略すると Slack 互換の素の Webhook 扱い。
                 # ⚠ room_id の有無のような暗黙判定はしないので、Tsunagal 宛は
                 # 明示すること。書かないと CW (spoiler_text) が黙って落ちる。
@@ -329,6 +342,7 @@ properties:
           url:
             type: string
             format: uri
+            pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
           token:
             type: string
       misskey:
@@ -341,6 +355,7 @@ properties:
           url:
             type: string
             format: uri
+            pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
           token:
             type: string
       line:
@@ -408,6 +423,7 @@ properties:
           url:
             type: string
             format: uri
+            pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'
           tagging:
             type: object
             additionalProperties: false
