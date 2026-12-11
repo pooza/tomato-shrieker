@@ -103,6 +103,21 @@ module TomatoShrieker
       assert_not_requested(internal)
     end
 
+    # #1839: 読めない URL は `GatewayError` に包み、メッセージに URL の部品を出さない。
+    def test_get_configured_wraps_unreadable_uri
+      [
+        'https://us\\er:SECRET@example.com/x',
+        'https://user:SECRET@[example.com]/x',
+        'https://user:SECRET@example.com:99999/x',
+      ].each do |url|
+        error = assert_raise(Ginseng::GatewayError) {HTTP.new.get_configured(url)}
+
+        assert_not_includes(error.message, 'SECRET', url)
+        assert_not_includes(error.message, 'example.com', url)
+        assert_not_includes(error.message, 'us\\er', url)
+      end
+    end
+
     # #1781: 上限を超える本文はパーサに渡す前に止める。上限の内側は本文を返す（7.1.1 の `to_s`）。
     def test_get_configured_stops_at_max_bytes
       original = HTTP.method(:max_bytes)

@@ -40,6 +40,14 @@ module TomatoShrieker
       return value
     end
 
+    # 🔴 **出力の上限 (#1829)。**無いと、巨大な出力（改行の無い 1 行など）を丸ごと抱えてパーサが
+    # メモリを食う。超えたら上流が子のプロセスグループを止めて `Ginseng::TooLargeError` を上げ、
+    # その run は取得段の失敗になる（文言にコマンドも出力も載らない）。⚠ URL 側の `/http/max_bytes`
+    # とは分ける。コマンドの出力は数十 KB で、フィードより桁が小さい。
+    def command_max_bytes
+      return config['/command/max_bytes']
+    end
+
     # ⚠ **キーの有無で見る（#1692 の Codex P2）。**`present?` で見ると、空の `command`
     # （`''` / `[]`）を書いた定義が「コマンドではない」側へ流れる。
     def command?
@@ -91,7 +99,7 @@ module TomatoShrieker
         # ⚠ `Bundler.with_unbundled_env` で囲まない（#1715）。プロセス全体の `ENV` を差し替えて戻すので、
         # 並列のスレッドが差し替え後の `ENV` を控えて戻しうる。ginseng-core 4.2.0 から `exec` は `ENV` に
         # 触らず、子へ渡す環境（`spawn_env`）だけを組む。
-        command.exec(timeout: command_timeout)
+        command.exec(timeout: command_timeout, max_bytes: command_max_bytes)
         [command.stdout.to_s.scrub, command.stderr.to_s.scrub, command.status]
       rescue => e
         error = masked_exception(e)
@@ -270,11 +278,20 @@ module TomatoShrieker
       stripped = uri.dup
       stripped.query = nil
       stripped.fragment = nil
-      parts = [uri.request_uri, uri.path, uri.path.split('/').last, stripped.to_s,
+      paths = [uri.path, uri.path.split('/').last].compact
+      parts = [uri.request_uri, *paths, *path_decoded_parts(paths), stripped.to_s,
         *query_secret_parts(uri.query)]
-      return parts.compact.select {|v| v.length >= SECRET_MIN_LENGTH}
+      return parts.compact.uniq.select {|v| v.length >= SECRET_MIN_LENGTH}
     rescue Addressable::URI::InvalidURIError
       return []
+    end
+
+    # ⚠ パスもデコードした形を入れる（#1832）。`/hook/ab%2Bcd` は、子が読んで書き出すと `/hook/ab+cd` になる。
+    # ⚠ パスの `+` は空白ではないので `CGI.unescape` でなく `unescapeURIComponent` を使う。
+    # ⚠ UTF-8 として不正な形は落とす（4.23.0 リリース前レビュー）。`%FF` を含むと `secrets=` の `blank?` が
+    # `ArgumentError` を上げ、そのソースのコマンドが毎回組めなくなる。生の形は残るので伏せる力は落ちない。
+    def path_decoded_parts(paths)
+      return paths.map {|v| CGI.unescapeURIComponent(v)}.select(&:valid_encoding?) - paths
     end
 
     # ⚠ 値だけ入れる。`key=value` の形も値の置換で伏せられ、`status=up` のような短いものは
@@ -282,7 +299,7 @@ module TomatoShrieker
     # ⚠ デコードした形も入れる（#1806）。`?sig=ab%2Bcd` の値は、子が読んで書き出すと `ab+cd` になる。
     def query_secret_parts(query)
       values = query.to_s.split('&').filter_map {|pair| pair.split('=', 2)[1]}
-      return values.flat_map {|v| [v, CGI.unescape(v)]}.uniq
+      return values.flat_map {|v| [v, CGI.unescape(v)]}.select(&:valid_encoding?).uniq
     end
   end
 end

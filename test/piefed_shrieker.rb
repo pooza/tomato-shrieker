@@ -189,6 +189,17 @@ module TomatoShrieker
       assert_include(data[:body], '。次の文')
     end
 
+    # 🔴 **#1839: 本文に読めない URL があっても落ちない（ginseng-core 7.2.1・pooza/ginseng-core#779）。**
+    # addressable 2.10.0 で範囲外のポート・角括弧の中が IP でないホストが例外になり、7.2.0 までは
+    # `URI.scan` 全体が例外＝PieFed 宛ての投稿が落ちていた。読めない候補は URL として扱わない（本文に残る）。
+    def test_post_data_skips_unreadable_url
+      body = '本文 https://example.com:99999/a https://[example.com]/b https://example.com/c'
+      data = PiefedShrieker.new(PARAMS).send(:post_data, tagged_source.create_template(:default, body))
+
+      assert_not_include(data[:body], 'https://example.com/c')
+      assert_include(data[:body], 'https://example.com:99999/a')
+    end
+
     def stub_create(body = {post_view: {post: {id: 123}}})
       return stub_request(:post, %r{/api/[^/]+/post\z}).to_return(
         status: 200, body: body.to_json, headers: {'Content-Type' => 'application/json'},

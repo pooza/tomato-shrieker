@@ -19,14 +19,25 @@ module TomatoShrieker
       return @feed
     end
 
+    # 🔴 **読めない URL は 1 本ずつ落とす（#1839）。**以前は素の `rescue` で、1 本でも読めないと
+    # そのエントリの添付を全部ログなしで落としていた。addressable 2.10.0 から、範囲外のポートや
+    # 角括弧の中が IP でないホストも読めない形になったので、対象が広がっていた。
+    # ⚠ ログに URL を出さない（読めない URL はログのマスクを素通りする＝署名が平文で残る）。
     def enclosures
-      unless @enclosures
-        uris = JSON.parse(enclosure_url)
-        uris = [uris] unless uris.is_a?(Array)
-        @enclosures = uris.map {|uri| Ginseng::URI.parse(uri)}.select(&:absolute?)
-      end
+      @enclosures ||= enclosure_urls.filter_map {|url| parse_enclosure(url)}.select(&:absolute?)
       return @enclosures
-    rescue
+    end
+
+    # ⚠ **JSON でない 1 本の URL も受ける（4.23.0 リリース前レビュー）。**iTunes の RSS は、feedjira が
+    # enclosure を素の文字列で返し、`EntryParser` の `||=` がそのまま保存する（本番 4 本・300 行）。
+    # 4.22.1 までは黙って `[]` に倒れて添付が一度も付かず、4.23.0 で warn にしたら配信のたびに鳴った。
+    def enclosure_urls
+      return [] if enclosure_url.blank?
+      urls = JSON.parse(enclosure_url)
+      return (urls.is_a?(Array) ? urls : [urls]).compact
+    rescue JSON::ParserError => e
+      return [enclosure_url] if enclosure_url.match?(/\A[A-Za-z][A-Za-z0-9+.-]*:\S+\z/)
+      logger.warn(source: values[:feed], message: 'enclosure dropped', error: e.class.to_s)
       return []
     end
 
@@ -69,7 +80,8 @@ module TomatoShrieker
     rescue => e
       logger.warn(source: feed.id, message: 'remote tags dropped', reason: 'entry page', url:,
         error: e)
-      Package.capture_warning('remote tags dropped', source: feed, shrieker: self.class)
+      Package.capture_warning('remote tags dropped', source: feed, shrieker: self.class,
+        reason: :entry_page)
       return nil
     end
 
@@ -158,6 +170,15 @@ module TomatoShrieker
         logger.error(source: feed&.id, error: e, entry:)
         raise
       end
+    end
+
+    private
+
+    def parse_enclosure(url)
+      return Ginseng::URI.parse(url.to_s)
+    rescue Addressable::URI::InvalidURIError => e
+      logger.warn(source: values[:feed], message: 'enclosure dropped', error: e.class.to_s)
+      return nil
     end
   end
 end

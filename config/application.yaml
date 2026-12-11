@@ -3,6 +3,8 @@ command:
   # `/source/ical/timeout`）で上書きできる。本番の最長は約 100 秒（2026-10-25 実測）。
   timeout:
     seconds: 600
+  # コマンドの出力（stdout / stderr のそれぞれ）の上限（#1829）。サテライトの出力は数十 KB。
+  max_bytes: 1048576
 crypt:
   encoder: base64
   password: null
@@ -29,7 +31,7 @@ http:
   timeout:
     seconds: 30
   # 取りにいく本文（フィード・iCalendar・エントリのページ）の上限（#1781）。本番のフィードは
-  # 大きいもので数百 KB。⚠ 添付（`RemoteAttachment`）は ginseng-fediverse の上限（256 MiB）で別。
+  # 大きいもので数百 KB。⚠ 添付（`RemoteAttachment`）は `RemoteAttachment::MAX_BYTES`（99 MiB・#1832）で別。
   max_bytes: 10485760
 line:
   urls:
@@ -68,7 +70,7 @@ package:
     - tkoishi@b-shock.co.jp
   license: MIT
   url: https://github.com/pooza/tomato-shrieker
-  version: 4.22.1
+  version: 4.23.0
 nostr:
   # リレーが `OK`（NIP-20）を返すまで待つ秒数。返らなければそのリレーは失敗 (#1479)。
   publish:

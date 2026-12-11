@@ -98,8 +98,8 @@ source_defaults:
 
 スキーマの `format: uri`（`/source/feed`・`/source/url`・`/source/calendar`・`/source/ical`・`/source/news/url`・`/dest/hooks` など）は、**絶対 URI（スキーム必須）**を要求する。`example.com/feed` や空文字は NG。
 
-- ⚠ **この判定は ginseng-core の側にある**（1.18.0）。こちらのスキーマに書いてあるのは `format: uri` だけなので、効いていることは `SourceValidatorTest#test_invalid_uri_is_ng` で受けている
-- ⚠ **`host:port/path`（スキームの書き忘れ）は通る。**`localhost:3000/clean` は規格上 `localhost` というスキームの絶対 URI として読める。スキームは絞っていない（`webcal:` などを弾くため）
+- ⚠ **この判定は ginseng-core の側にある**（1.18.0）。絶対 URI かどうかは `format: uri` だけで見ている（`scheme://` の形は下の pattern）ので、効いていることは `SourceValidatorTest#test_invalid_uri_is_ng` で受けている
+- 📌 **`scheme://` の形も要る（#1839）。**URL のキーには `format: uri` に加えて `pattern: '\A[A-Za-z][A-Za-z0-9+.-]*://'` を書いてある。`format: uri` だけでは、スキームの書き忘れ（`localhost:3000/clean` は `localhost` というスキームの絶対 URI）も、スラッシュの書き忘れ（`https:SECRET@host/x`）も通り、後者は userinfo がログのマスク（`scheme://` の形だけを見る）を素通りして平文で出る。スキーム自体は絞っていない（`webcal:` などを弾くため）。⚠ 先頭は `^` でなく `\A`（4.23.0 リリース前レビュー）。Ruby の `^` は行頭なので、`^` だと改行の後ろに正しい URL を足した値が通る。⚠ 指摘の行から値は落とす（`SourceValidator.readable`）。⚠ URL のキーを足すときは pattern も添える
 - `source.news` は `phrase`（空文字・空白だけは NG）か `url` のどちらかが要る。どちらも無い定義は「どのクラスにもマッチしない」で NG になる
 
 ## キーワードフィルタ（FeedSource 系共通）
@@ -245,9 +245,10 @@ WebhookShrieker → モロヘイヤの URL は `POST /mulukhiya/webhook/{digest}
 - `/ruby/jit` — `true` なら CommandSource の子プロセスに `RUBY_YJIT_ENABLE=yes` を渡す。既定は `false`（本番は `local.yaml` で `yes`）
 - ⚠ **v4.13.0 より前は既定値が無く、`local.yaml` に書いていない環境では CommandSource に触れた時点で `ConfigError` になっていた (#1614)**
 - 🔴 **コマンドには締切がある (#1703)。**`/source/timeout`（IcalendarSource は `/source/ical/timeout`）に秒か Rufus の duration（`10m` など）で書く。未指定なら `/command/timeout/seconds`（既定 600 秒。本番の最長は約 100 秒・2026-10-25 実測）。`0` は締切なし
-  - 締切が来たら子のプロセスグループへ TERM → 2 秒の猶予 → KILL（ginseng-core#684）。その run は `Timeout::Error` の取得段の失敗になる
+  - 締切が来たら子のプロセスグループへ TERM → 2 秒の猶予 → KILL（pooza/ginseng-core#684）。その run は `Timeout::Error` の取得段の失敗になる
   - ⚠ 4.17.x までは締切が無く、戻らないコマンドはそのソースの以後の実行を塞いでいた（`overlap: false` なので発火はスキップされ続け、IcalendarSource のリマインドもコマンドの直列化で待たされる）
   - ⚠ `sudo` で別のユーザーへ降りた子・`setsid` でグループを抜けた子孫は止められない。締切で戻りはするが、相手は動き続ける
+- 🔴 **コマンドの出力には上限がある (#1829)。**`/command/max_bytes`（既定 1 MiB・stdout / stderr のそれぞれ・ソースごとには変えられない）。超えたら締切と同じく子のプロセスグループを止め、その run は `Ginseng::TooLargeError` の取得段の失敗になる（文言にコマンドも出力も載らない）
 
 ## 暗号化
 

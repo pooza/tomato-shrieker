@@ -237,6 +237,56 @@ module TomatoShrieker
       assert_empty(without_enclosures.enclosures)
     end
 
+    # 🔴 **#1839: 読めない URL は 1 本ずつ落とし、残りは使う。**以前は 1 本でも読めないと全部落ちた。
+    def test_enclosures_skip_unreadable_uri
+      entry = Entry.new
+      entry.values[:enclosure_url] = [
+        'https://feed.example.test/pic/1.png',
+        'https://feed.example.test:99999/pic/2.png',
+        'https://[feed.example.test]/pic/3.png',
+        'https://feed.example.test/pic/4.png',
+      ].to_json
+
+      assert_equal(
+        ['https://feed.example.test/pic/1.png', 'https://feed.example.test/pic/4.png'],
+        entry.enclosures.map(&:to_s),
+      )
+    end
+
+    def test_enclosures_broken_json
+      entry = Entry.new
+      entry.values[:enclosure_url] = '[broken'
+      logged = capture_warns(entry)
+
+      assert_empty(entry.enclosures)
+
+      assert_equal(['enclosure dropped'], logged.map {|v| v[:message]})
+    end
+
+    # 🔴 4.23.0 リリース前レビュー: iTunes の RSS は enclosure を JSON でない素の URL で保存する。
+    # 1 本の URL として使い、warn は出さない（配信のたびに鳴っていた）。
+    def test_enclosures_plain_url
+      entry = Entry.new
+      entry.values[:enclosure_url] = 'https://feed.example.test/pic/1.jpg'
+      logged = capture_warns(entry)
+
+      assert_equal(['https://feed.example.test/pic/1.jpg'], entry.enclosures.map(&:to_s))
+
+      assert_empty(logged)
+      entry = Entry.new
+      entry.values[:enclosure_url] = nil
+
+      assert_empty(entry.enclosures)
+    end
+
+    def capture_warns(entry)
+      logged = []
+      fake = Object.new
+      fake.define_singleton_method(:warn) {|values| logged.push(values)}
+      entry.define_singleton_method(:logger) {fake}
+      return logged
+    end
+
     def test_tags
       # ⚠ ソース側の `dest/tags` と `extra_tags` が合流する。どちらも落とさない。
       # ⚠⚠ `TagContainer#create_tags` が返すのは **`#` 付きの表記**。素の 'test' で
@@ -281,6 +331,8 @@ module TomatoShrieker
       assert_include(tags, '#fixture')
       assert_equal('remote tags dropped', captured.first[:message])
       assert_equal(feed.id, captured.first[:tags][:source])
+      assert_equal('entry_page', captured.first[:tags][:reason])
+      assert_equal(['{{ default }}', 'entry-page'], captured.first[:fingerprint])
     end
 
     # 4.22.0 リリース前レビュー: URL として読めないエントリでも、既定のタグと `extra_tags` は残す。

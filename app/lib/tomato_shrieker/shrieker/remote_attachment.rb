@@ -15,9 +15,19 @@ module TomatoShrieker
   # ⚠ 投稿先へのアップロードの失敗もここで握る。宛先ごと落ちているなら続く投稿が同じ
   # 理由で落ちるが、**メディアの API だけが通らない形（権限・サイズ上限）は、画像なしの
   # 投稿が成功として続く**＝監視には出ないので、warn `attachment dropped` と Sentry の warning で残す。
-  # ⚠ 受信の上限（ginseng-fediverse 10.0.0 から既定 256 MiB）を超えたものも `Ginseng::TooLargeError`
-  # （`GatewayError` の子）で同じく落ちる（#1814）。上限は上書きしない＝投稿先の既定の上限より上にある。
+  # ⚠ 受信の上限を超えたものも `Ginseng::TooLargeError`（`GatewayError` の子）で同じく落ちる（#1814）。
+  # 🔴 **上限は Mastodon の動画の上限（99 MiB）に下げる（#1832・ユーザー決定）。**gem の既定は 256 MiB で、
+  # `/http/max_bytes`（10 MiB）の 25 倍。本文は丸ごとメモリに持つので、1 エントリ 4 本 × エントリの並列 ×
+  # 添付の並列で、配信元に GB 単位のメモリを持たせうる。Mastodon に上がらない大きさは取っても意味がない。
+  # ⚠ Misskey（既定の `maxFileSize` 250 MB）も同じ上限にする＝ Mastodon と揃える。
   module RemoteAttachment
+    # Mastodon の `MediaAttachment::VIDEO_LIMIT`（`99.megabytes`）。
+    MAX_BYTES = 99 * 1024 * 1024
+
+    def remote_resource_max_bytes
+      return MAX_BYTES
+    end
+
     def upload_attachments(attachments, source: nil)
       in_threads = Parallel.processor_count * 2
       ids = Parallel.map(attachments, in_threads:) do |v|
@@ -29,8 +39,9 @@ module TomatoShrieker
     private
 
     # ⚠ **ログに出すのはホストまで。**署名付きの画像 URL はクエリに資格情報を持つ。
-    # ⚠ `URI::InvalidURIError` は、リダイレクト先の `Location` が読めない形のとき
-    # （ginseng-core#695。`GatewayError` にならない）。`Addressable` のほうは URL そのものが読めないとき。
+    # ⚠ 読めない URL は、ginseng-core 7.2.0 からは URL そのものも（`parse_request_uri`）
+    # `GatewayError` で上がる（メッセージは伏せてある）。`URI::InvalidURIError` /
+    # `Addressable::URI::InvalidURIError` を並べているのは、それより前の版の名残の受け口（#1839）。
     def upload_attachment(url, source: nil)
       return upload_remote_resource(url, {response: :id})
     rescue Ginseng::GatewayError, ::URI::InvalidURIError, Addressable::URI::InvalidURIError => e

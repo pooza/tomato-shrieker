@@ -139,6 +139,13 @@ module TomatoShrieker
       assert_not_requested(:post, /mstdn\.example\.com|misskey\.example\.com/)
     end
 
+    # #1832: 受信の上限は Mastodon の動画の上限（99 MiB）。gem の既定（256 MiB）より下げる。
+    def test_max_bytes_is_mastodon_video_limit
+      shriekers.each do |shrieker|
+        assert_equal(99 * 1024 * 1024, shrieker.remote_resource_max_bytes, shrieker.class.to_s)
+      end
+    end
+
     # ⚠ 握るのは「取れない・上げられない」だけ。実装の誤りまで握らない。
     def test_does_not_swallow_unexpected_errors
       shriekers.each do |shrieker|

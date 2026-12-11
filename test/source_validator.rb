@@ -13,6 +13,20 @@ module TomatoShrieker
       assert_empty(SourceValidator.validate('source' => {'feed' => 'https://example.com/f', 'keyword' => '(a|b)'}, 'dest' => HOOKS))
     end
 
+    # #1832: keyword を読まないクラス（CommandSource・TextSource）では見ない。読むクラスは継承も含めて見る。
+    def test_unreadable_keyword_only_for_filterable_class
+      [{'command' => ['echo']}, {'text' => 'a'}].each do |source|
+        errors = SourceValidator.validate('source' => source.merge('keyword' => '('), 'dest' => HOOKS)
+
+        assert_false(errors.any? {|v| v.include?('正規表現として読めません')}, source.to_json)
+      end
+      [{'news' => {'phrase' => 'a'}}, {'ical' => 'https://example.com/a.ics'}].each do |source|
+        errors = SourceValidator.validate('source' => source.merge('keyword' => '('), 'dest' => HOOKS)
+
+        assert_true(errors.any? {|v| v.include?('正規表現として読めません')}, source.to_json)
+      end
+    end
+
     # #1781: 負の days（永久に何も出さない）を弾く。0（当日だけ）は通す。
     def test_days
       ical = ->(days) {SourceValidator.validate('source' => {'ical' => 'https://example.com/a.ics', 'days' => days}, 'dest' => HOOKS)}
@@ -27,6 +41,30 @@ module TomatoShrieker
 
       ['10m', 600, nil].each {|value| assert_empty(feed.call(value), value.inspect)}
       ['*/10 * * * *', '10 minutes', 0].each {|value| assert_not_empty(feed.call(value), value.inspect)}
+    end
+
+    # #1832: 0 の長さは文字列でも NG（整数の 0 と揃える・`/schedule/retry/interval` と同じ）。
+    def test_zero_duration_string_is_ng
+      zeros = ['0s', '0', '0.0m', '0d0h']
+      others = ['0.5s', '10m', '1d0h']
+      ['tolerance', 'silence_tolerance'].each do |key|
+        feed = ->(value) {SourceValidator.validate('source' => {'feed' => 'https://example.com/f'}, 'dest' => HOOKS, 'monitor' => {key => value})}
+
+        zeros.each {|value| assert_not_empty(feed.call(value), "#{key}: #{value}")}
+        others.each {|value| assert_empty(feed.call(value).grep(/regex/), "#{key}: #{value}")}
+      end
+    end
+
+    # ⚠ コマンドの締切は 0 で締切なし（#1703）なので、文字列の 0 も通す（#1844 の Codex P2）。
+    def test_zero_command_timeout_string_is_ok
+      ['0', '0s', 0].each do |value|
+        [
+          {'command' => ['echo'], 'timeout' => value},
+          {'ical' => {'command' => ['echo'], 'timeout' => value}},
+        ].each do |source|
+          assert_empty(schema_errors('source' => source, 'dest' => HOOKS), source.to_json)
+        end
+      end
     end
 
     # #1781: pattern 違反の指摘に設定値を載せない（json-schema は値をそのまま入れる）。
@@ -211,13 +249,31 @@ module TomatoShrieker
       end
     end
 
-    # ⚠ **`host:port/path`（スキームの書き忘れ）は通ってしまう。**`localhost:3000/clean` は
-    # 規格上 `localhost` というスキームの絶対 URI として読める。スキームを http / https に
-    # 絞ると `webcal:` などを弾くので、ここは絞っていない。
-    def test_host_with_port_passes_as_uri
-      source = {'news' => {'phrase' => 'a', 'cleaner' => {'url' => 'localhost:3000/clean'}}}
+    # 🔴 **#1839: `scheme://` の無い URL を弾くこと。**`format: uri` だけでは、スキームの書き忘れ
+    # （`localhost:3000/clean` は `localhost` というスキームの絶対 URI）も、スラッシュの書き忘れ
+    # （`https:SECRET@host/x`）も通る。後者は userinfo がログのマスクを素通りする。
+    # ⚠ 指摘の行に値を出さないこと（資格情報が端末に出る）。
+    def test_uri_without_double_slash_is_ng
+      dest = {'hooks' => ['https://example.com/x']}
 
-      assert_empty(schema_errors('source' => source, 'dest' => {'hooks' => ['https://example.com/x']}))
+      [
+        {'news' => {'phrase' => 'a', 'cleaner' => {'url' => 'localhost:3000/clean'}}},
+        {'feed' => 'https:SECRET@example.com/feed'},
+        {'ical' => 'webcal:example.com/a.ics'},
+        # ⚠ `^` だと 2 行目の正しい URL で通っていた（4.23.0 リリース前レビュー）。
+        {'feed' => "https:SECRET@example.com/feed\nhttps://example.com/feed"},
+      ].each do |source|
+        errors = SourceValidator.validate('source' => source, 'dest' => dest)
+
+        assert_not_empty(errors, source.to_json)
+        errors.each {|v| assert_not_includes(v, 'SECRET')}
+      end
+      errors = SourceValidator.validate(
+        'source' => {'feed' => 'https://example.com/f'}, 'dest' => {'hooks' => ['https:SECRET@example.com/x']},
+      )
+
+      assert_not_empty(errors)
+      errors.each {|v| assert_not_includes(v, 'SECRET')}
     end
 
     # ⚠ 過剰に弾かないこと。本番にある形（ポートつき・`.local`・エンコード済みのクエリ・

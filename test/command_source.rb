@@ -179,6 +179,17 @@ module TomatoShrieker
       assert_false(source.instance_variable_get(:@command_mutex).locked?)
     end
 
+    # 🔴 #1829: 出力が上限を超えたら止めて取得段の失敗にする。文言に出力を載せない。
+    def test_exec_stops_at_max_bytes
+      source = build_secret_source('head -c 2000000 /dev/zero | tr "\\0" x; sleep 30')
+      started = Time.now
+      error = assert_raise(Ginseng::TooLargeError) {source.exec}
+
+      assert_operator(Time.now - started, :<, 10)
+      assert_not_include(error.message, 'xxxx')
+      assert_false(source.instance_variable_get(:@command_mutex).locked?)
+    end
+
     # ⚠ stderr が空（nil ではない）でも、stdout に書かれた理由を例外メッセージに載せる。
     def test_exec_reports_stdout_when_stderr_is_empty
       source = build_secret_source('echo "only on stdout"; exit 2')
@@ -432,6 +443,24 @@ module TomatoShrieker
       command = CommandSource.new(params).command
 
       assert_not_include(command.masked('signature QuErY+sEcReT/987 rejected'), 'QuErY+sEcReT/987')
+    end
+
+    # #1832: パスの最後のセグメントもデコードした形を伏せる。⚠ パスの `+` は空白にしない。
+    def test_command_masks_decoded_path_parts_of_secret
+      params = secret_params
+      params['dest']['hooks'] = [{'url' => 'https://hook.example.test/webhook/PaTh%2FsEcReT+987%40x'}]
+      command = CommandSource.new(params).command
+
+      assert_not_include(command.masked('token PaTh/sEcReT+987@x rejected'), 'PaTh/sEcReT+987@x')
+    end
+
+    # 4.23.0 リリース前レビュー: UTF-8 として不正な `%XX` を含む宛先でも、コマンドは組める。
+    def test_command_builds_with_invalid_percent_encoding
+      params = secret_params
+      params['dest']['hooks'] = [{'url' => 'https://hook.example.test/webhook/ab%FFcd1234?sig=ef%FEgh5678'}]
+      command = CommandSource.new(params).command
+
+      assert_not_include(command.masked('token ab%FFcd1234 ef%FEgh5678'), 'ab%FFcd1234')
     end
 
     # ⚠ 検査は登録を止めない（ログに出して、そのまま登録する）。
