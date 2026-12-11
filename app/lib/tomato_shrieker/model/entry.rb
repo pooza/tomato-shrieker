@@ -19,14 +19,20 @@ module TomatoShrieker
       return @feed
     end
 
+    # 🔴 **読めない URL は 1 本ずつ落とす（#1839）。**以前は素の `rescue` で、1 本でも読めないと
+    # そのエントリの添付を全部ログなしで落としていた。addressable 2.10.0 から、範囲外のポートや
+    # 角括弧の中が IP でないホストも読めない形になったので、対象が広がっていた。
+    # ⚠ ログに URL を出さない（読めない URL はログのマスクを素通りする＝署名が平文で残る）。
     def enclosures
-      unless @enclosures
-        uris = JSON.parse(enclosure_url)
-        uris = [uris] unless uris.is_a?(Array)
-        @enclosures = uris.map {|uri| Ginseng::URI.parse(uri)}.select(&:absolute?)
-      end
+      @enclosures ||= enclosure_urls.filter_map {|url| parse_enclosure(url)}.select(&:absolute?)
       return @enclosures
-    rescue
+    end
+
+    def enclosure_urls
+      urls = JSON.parse(enclosure_url.to_s)
+      return (urls.is_a?(Array) ? urls : [urls]).compact
+    rescue JSON::ParserError => e
+      logger.warn(source: values[:feed], message: 'enclosure dropped', error: e.class.to_s)
       return []
     end
 
@@ -158,6 +164,15 @@ module TomatoShrieker
         logger.error(source: feed&.id, error: e, entry:)
         raise
       end
+    end
+
+    private
+
+    def parse_enclosure(url)
+      return Ginseng::URI.parse(url.to_s)
+    rescue Addressable::URI::InvalidURIError => e
+      logger.warn(source: values[:feed], message: 'enclosure dropped', error: e.class.to_s)
+      return nil
     end
   end
 end

@@ -29,8 +29,9 @@ module TomatoShrieker
     private
 
     # ⚠ **ログに出すのはホストまで。**署名付きの画像 URL はクエリに資格情報を持つ。
-    # ⚠ `URI::InvalidURIError` は、リダイレクト先の `Location` が読めない形のとき
-    # （ginseng-core#695。`GatewayError` にならない）。`Addressable` のほうは URL そのものが読めないとき。
+    # ⚠ 読めない URL は、ginseng-core 7.2.0 からは URL そのものも（`parse_request_uri`）
+    # `GatewayError` で上がる（メッセージは伏せてある）。`URI::InvalidURIError` /
+    # `Addressable::URI::InvalidURIError` を並べているのは、それより前の版の名残の受け口（#1839）。
     def upload_attachment(url, source: nil)
       return upload_remote_resource(url, {response: :id})
     rescue Ginseng::GatewayError, ::URI::InvalidURIError, Addressable::URI::InvalidURIError => e
