@@ -22,13 +22,13 @@ definitions:
               - type: integer
                 minimum: 1
               - type: string
-                pattern: '\A((\d+(\.\d+)?[smhdwMy])+|\d+(\.\d+)?)\z'
+                pattern: '\A(?=.*[1-9])((\d+(\.\d+)?[smhdwMy])+|\d+(\.\d+)?)\z'
           silence_tolerance:
             oneOf:
               - type: integer
                 minimum: 1
               - type: string
-                pattern: '\A((\d+(\.\d+)?[smhdwMy])+|\d+(\.\d+)?)\z'
+                pattern: '\A(?=.*[1-9])((\d+(\.\d+)?[smhdwMy])+|\d+(\.\d+)?)\z'
           error_streak_threshold:
             type: integer
             minimum: 1
@@ -135,6 +135,14 @@ properties:
         type: integer
         minimum: 1
       sample_size:
+        type: integer
+        minimum: 1
+  http:
+    type: object
+    properties:
+      # 取りにいく本文の上限（#1781）。⚠ 型の誤り（`"10MB"` など）は `HTTP.max_bytes` を通って
+      # ginseng-core まで素通りするので、ここで弾く（#1832）。
+      max_bytes:
         type: integer
         minimum: 1
   ruby:

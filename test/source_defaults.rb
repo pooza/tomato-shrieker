@@ -171,6 +171,21 @@ module TomatoShrieker
       assert_not_empty(errors.call("\t\n"))
     end
 
+    # #1832: `/http/max_bytes` の型を検査する（`"10MB"` は ginseng-core まで素通りしていた）。
+    def test_schema_checks_http_max_bytes
+      errors = ->(value) {JSON::Validator.fully_validate(base_schema, {'http' => {'max_bytes' => value}})}
+
+      assert_empty(errors.call(10_485_760))
+      ['10MB', 0, -1, 1.5].each {|value| assert_not_empty(errors.call(value), value.inspect)}
+    end
+
+    # #1832: `/source_defaults` の 0 の長さも文字列で NG（ソース定義の側と揃える）。
+    def test_schema_rejects_zero_duration_string
+      assert_not_empty(schema_errors('FeedSource' => {'monitor' => {'silence_tolerance' => '0s'}}))
+      assert_not_empty(schema_errors('FeedSource' => {'monitor' => {'tolerance' => '0'}}))
+      assert_empty(schema_errors('FeedSource' => {'monitor' => {'silence_tolerance' => '30d'}}))
+    end
+
     def base_schema
       return YAML.load_file(File.join(Environment.dir, 'config/schema/base.yaml'))
     end

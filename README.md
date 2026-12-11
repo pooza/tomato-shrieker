@@ -12,7 +12,7 @@
 ### 投稿のソース
 
 - 定型文
-- RSS/Atomフィードの新着エントリー
+- RSS/Atomフィードの新着エントリ
 - Google News
 - GitHubリポジトリのリリース履歴
 - iCalendar形式のカレンダー

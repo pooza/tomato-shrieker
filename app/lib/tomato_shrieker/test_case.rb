@@ -209,7 +209,7 @@ module TomatoShrieker
     # するまで読まれない**。全件実行では先に走る別のテストが読み直すので気付けないが、
     # `bin/test.rb mastodon_shrieker` のように単体で走らせると `disable?` が定義を
     # 見つけられず、**#1593 で走らせたかったテストが omit される**。
-    # ⚠ 読み直しのあとは上流の `load` に任せる。読めなかったファイルを失敗にする検知（ginseng-core#696）を
+    # ⚠ 読み直しのあとは上流の `load` に任せる。読めなかったファイルを失敗にする検知（pooza/ginseng-core#696）を
     # 届かせるため、写さない (#1753)。
     # ginseng-upstream: no — `test/sources/` を読ませるための `TEST` は tomato の仕掛け（#1593）。
     def self.load(cases = nil)

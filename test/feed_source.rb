@@ -84,6 +84,23 @@ module TomatoShrieker
       end
     end
 
+    # #1832: `/dest/prefix` の無いソースの prefix は、run の中ではフィードを取り直さない。
+    def test_prefix_does_not_refetch_feed
+      url = 'https://feed.example.test/prefix.rss'
+      rss = <<~RSS
+        <?xml version="1.0"?>
+        <rss version="2.0"><channel><title>フィードの題</title><link>https://feed.example.test/</link>
+        <item><title>a</title><link>https://feed.example.test/a</link><pubDate>Mon, 01 Jan 2024 00:00:00 +0000</pubDate></item>
+        </channel></rss>
+      RSS
+      stub_request(:get, url).to_return(status: 200, body: rss)
+      source = FeedSource.new('id' => FIXTURE_ID, 'source' => {'feed' => url})
+
+      assert_equal(1, source.entries.to_a.size)
+      3.times {assert_equal('フィードの題', source.prefix)}
+      assert_requested(:get, url, times: 1)
+    end
+
     # #1687: 保存の後で落ちたエントリは、Sentry のタグでも拾い直せる失敗と分ける。
     def test_lost_entry_is_tagged_as_entry_stage
       captured = []

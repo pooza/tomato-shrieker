@@ -43,7 +43,7 @@ module TomatoShrieker
       def validate(params)
         params = params.deep_stringify_keys
         errors = JSON::Validator.fully_validate(schema, params).map {|message| readable(message)}
-        errors.concat(KeywordFilterable.errors(params))
+        errors.concat(KeywordFilterable.errors(params)) if keyword_filtered?(params)
         return errors.concat(startup_errors(params))
       end
 
@@ -240,6 +240,12 @@ module TomatoShrieker
       def remind_scheduled?(params)
         return false unless params.key_flatten['/schedule/remind/enable'] == true
         return matched_classes(params).any? {|klass| klass.method_defined?(:remind)}
+      end
+
+      # ⚠ **keyword を読むクラスにマッチする定義だけを見る（#1832）。**`CommandSource` / `TextSource` は
+      # `/source/keyword` を読まないので、読めない値でも run は落ちない＝NG にすると誤誘導になる。
+      def keyword_filtered?(params)
+        return matched_classes(params).any? {|klass| klass.include?(KeywordFilterable)}
       end
 
       # `Source.all` と同じ選び方。⚠ **判別キーは `/source/classes` が正本**なので、

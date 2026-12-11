@@ -102,9 +102,11 @@ module TomatoShrieker
       # ⚠ run_log には書かない（本体の run の判定（error_streak・沈黙）にリマインドを混ぜない）。
       # ⚠ **続けて落ちている間は最初の 1 回だけ送る（4.22.0 リリース前レビュー）。**既定では 5 分ごとに
       # 走るので、取得元が 1 時間落ちると 1 ソースで 12 件になる。ログには毎回残す。成功したら解く。
+      # ⚠ **本体の run と別のイシューにする（#1832）。**同じ取得元の失敗は同じ題（`Bad response 502` など）に
+      # なり、`job` タグでしか見分けられなかった。
       logger.error(source: id, job: 'remind', error: e)
-      tags = {source: id, job: 'remind'}
-      Sentry.capture_exception(e, tags:) if Sentry.initialized? && !@remind_failing
+      options = {tags: {source: id, job: 'remind'}, fingerprint: ['{{ default }}', 'remind']}
+      Sentry.capture_exception(e, **options) if Sentry.initialized? && !@remind_failing
       @remind_failing = true
     end
 

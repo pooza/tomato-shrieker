@@ -46,7 +46,14 @@ ssh oscura '
   pid=$(systemctl show tomato-shrieker -p MainPID --value)
   # ⚠ `attachment dropped` / `tags not attached`（4.15.0）は、投稿は成功として数えるので
   # 監視のどこにも出ない。ここでしか気づけない（直接経路・PieFed 宛が無ければ 0 のはず）
-  for word in "redirect refused" "process identity" "event dropped" "attachment dropped" "tags not attached" "remote tags dropped" "Rejected host"; do
-    printf "%s: %s\n" "$word" "$(grep -F "tomato-shrieker[$pid]:" "$log" | grep -cF "$word")"
+  # ⚠ `enclosure dropped`（#1839）は添付の URL が読めなかったもの。`"job":"remind"` はリマインドの失敗、
+  # `Response body exceeded` は `/http/max_bytes` を超えた取得（どちらも run_log に出ない・#1832）。
+  lines=$(grep -F "tomato-shrieker[$pid]:" "$log")
+  for word in "redirect refused" "process identity" "event dropped" "attachment dropped" "enclosure dropped" "tags not attached" "remote tags dropped" "\"job\":\"remind\"" "Response body exceeded"; do
+    printf "%s: %s\n" "$word" "$(grep -cF "$word" <<< "$lines")"
   done
+  # ⚠ `Rejected host` は名前解決の失敗（`(unresolvable`・一時的な DNS の揺れを含む）と分けて数える（#1832）。
+  # ⚠ 1 件の拒否で gem の行と tomato の行の 2 行が出うる＝件数は目安。どちらも 0 が正常
+  printf "Rejected host（解決できたもの）: %s\n" "$(grep -F "Rejected host" <<< "$lines" | grep -cvF "(unresolvable")"
+  printf "Rejected host（unresolvable）: %s\n" "$(grep -F "Rejected host" <<< "$lines" | grep -cF "(unresolvable")"
   printf "not started（今日のログ全体）: %s\n" "$(grep -cF "not started" "$log")"'
