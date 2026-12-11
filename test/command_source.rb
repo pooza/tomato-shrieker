@@ -434,6 +434,15 @@ module TomatoShrieker
       assert_not_include(command.masked('signature QuErY+sEcReT/987 rejected'), 'QuErY+sEcReT/987')
     end
 
+    # #1832: パスの最後のセグメントもデコードした形を伏せる。⚠ パスの `+` は空白にしない。
+    def test_command_masks_decoded_path_parts_of_secret
+      params = secret_params
+      params['dest']['hooks'] = [{'url' => 'https://hook.example.test/webhook/PaTh%2FsEcReT+987%40x'}]
+      command = CommandSource.new(params).command
+
+      assert_not_include(command.masked('token PaTh/sEcReT+987@x rejected'), 'PaTh/sEcReT+987@x')
+    end
+
     # ⚠ 検査は登録を止めない（ログに出して、そのまま登録する）。
     def test_register_continues_when_bundle_is_broken
       source = build_secret_source

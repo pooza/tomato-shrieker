@@ -270,11 +270,18 @@ module TomatoShrieker
       stripped = uri.dup
       stripped.query = nil
       stripped.fragment = nil
-      parts = [uri.request_uri, uri.path, uri.path.split('/').last, stripped.to_s,
+      paths = [uri.path, uri.path.split('/').last].compact
+      parts = [uri.request_uri, *paths, *path_decoded_parts(paths), stripped.to_s,
         *query_secret_parts(uri.query)]
-      return parts.compact.select {|v| v.length >= SECRET_MIN_LENGTH}
+      return parts.compact.uniq.select {|v| v.length >= SECRET_MIN_LENGTH}
     rescue Addressable::URI::InvalidURIError
       return []
+    end
+
+    # ⚠ パスもデコードした形を入れる（#1832）。`/hook/ab%2Bcd` は、子が読んで書き出すと `/hook/ab+cd` になる。
+    # ⚠ パスの `+` は空白ではないので `CGI.unescape` でなく `unescapeURIComponent` を使う。
+    def path_decoded_parts(paths)
+      return paths.map {|v| CGI.unescapeURIComponent(v)} - paths
     end
 
     # ⚠ 値だけ入れる。`key=value` の形も値の置換で伏せられ、`status=up` のような短いものは

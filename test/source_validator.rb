@@ -13,6 +13,20 @@ module TomatoShrieker
       assert_empty(SourceValidator.validate('source' => {'feed' => 'https://example.com/f', 'keyword' => '(a|b)'}, 'dest' => HOOKS))
     end
 
+    # #1832: keyword を読まないクラス（CommandSource・TextSource）では見ない。読むクラスは継承も含めて見る。
+    def test_unreadable_keyword_only_for_filterable_class
+      [{'command' => ['echo']}, {'text' => 'a'}].each do |source|
+        errors = SourceValidator.validate('source' => source.merge('keyword' => '('), 'dest' => HOOKS)
+
+        assert_false(errors.any? {|v| v.include?('正規表現として読めません')}, source.to_json)
+      end
+      [{'news' => {'phrase' => 'a'}}, {'ical' => 'https://example.com/a.ics'}].each do |source|
+        errors = SourceValidator.validate('source' => source.merge('keyword' => '('), 'dest' => HOOKS)
+
+        assert_true(errors.any? {|v| v.include?('正規表現として読めません')}, source.to_json)
+      end
+    end
+
     # #1781: 負の days（永久に何も出さない）を弾く。0（当日だけ）は通す。
     def test_days
       ical = ->(days) {SourceValidator.validate('source' => {'ical' => 'https://example.com/a.ics', 'days' => days}, 'dest' => HOOKS)}
@@ -27,6 +41,18 @@ module TomatoShrieker
 
       ['10m', 600, nil].each {|value| assert_empty(feed.call(value), value.inspect)}
       ['*/10 * * * *', '10 minutes', 0].each {|value| assert_not_empty(feed.call(value), value.inspect)}
+    end
+
+    # #1832: 0 の長さは文字列でも NG（整数の 0 と揃える・`/schedule/retry/interval` と同じ）。
+    def test_zero_duration_string_is_ng
+      zeros = ['0s', '0', '0.0m', '0d0h']
+      others = ['0.5s', '10m', '1d0h']
+      ['tolerance', 'silence_tolerance'].each do |key|
+        feed = ->(value) {SourceValidator.validate('source' => {'feed' => 'https://example.com/f'}, 'dest' => HOOKS, 'monitor' => {key => value})}
+
+        zeros.each {|value| assert_not_empty(feed.call(value), "#{key}: #{value}")}
+        others.each {|value| assert_empty(feed.call(value).grep(/regex/), "#{key}: #{value}")}
+      end
     end
 
     # #1781: pattern 違反の指摘に設定値を載せない（json-schema は値をそのまま入れる）。

@@ -35,26 +35,43 @@ module TomatoShrieker
     # 同じニュースの各社配信をまとめて返すので、すり抜けの大半がこれだった（本番の 14 日分
     # 278 件のうち、逐次なら 182 件が落ちる）。⚠ `entries` は `published` の昇順なので、
     # 先に通したものが古い側＝ DB との比較（48 時間さかのぼる）と同じ窓になる。
+    #
+    # 📌 **落とした件数をログに残す（#1832）。**数えるのは、落とさなければ流れていた候補だけ
+    # （`feed.time` より古いものは元から流れない）。⚠ 題は出さない（件数で効果が測れれば足りる）。
     def target_entries
       return super unless dedupe?
       accepted = []
-      return entries.reject do |entry|
+      dropped = 0
+      targets = entries.reject do |entry|
         next true if ignore_entry?(entry)
         bigrams = to_bigrams(normalize_title(entry.title))
         published = entry.published || Time.now
-        since = published - (DEDUPE_HOURS * 3600)
-        next true if accepted.any? {|time, other| time >= since && similar_bigrams?(bigrams, other)}
+        deliverable = entry.published && Entry.deliverable(entry, self)
+        if similar_in_run?(accepted, bigrams, published)
+          dropped += 1 if deliverable
+          next true
+        end
         # ⚠ **比べる相手に加えるのは、実際に流れる候補だけ（#1822 の Codex P2）。**`feed.time` より古い
         # 候補は insert されても `Entry.deliverable` で落ちる＝流れない。それに新しい類似記事を
         # 落とさせると、どちらも投稿されないまま行だけ残る。
-        accepted.push([published, bigrams]) if entry.published && Entry.deliverable(entry, self)
+        accepted.push([published, bigrams]) if deliverable
         false
       end
+      if dropped.positive?
+        logger.info(source: id, message: 'similar entries dropped', count: dropped)
+      end
+      return targets
     end
 
     def self.all(&block)
       return enum_for(__method__) unless block
       Source.all.grep(self).each(&block)
+    end
+
+    # 同じ run で先に通した候補（`[published, bigrams]` の配列）に、48 時間の窓で似たものがあるか。
+    def similar_in_run?(accepted, bigrams, published)
+      since = published - (DEDUPE_HOURS * 3600)
+      return accepted.any? {|time, other| time >= since && similar_bigrams?(bigrams, other)}
     end
 
     def cleaner?

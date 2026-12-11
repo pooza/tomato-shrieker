@@ -93,7 +93,9 @@ module TomatoShrieker
 
     def entries(&block)
       return enum_for(__method__) unless block
-      feedjira.entries
+      feed = feedjira
+      @feed_title = feed.title
+      feed.entries
         .sort_by {|entry| entry.published.to_f}
         .each {|entry| entry.title = fedi_sanitize(entry.title)}
         .each(&block)
@@ -177,8 +179,12 @@ module TomatoShrieker
       raise error
     end
 
+    # ⚠ **`/dest/prefix` が無ければフィードの題を使う。run の中では取得し直さない（#1832）。**
+    # テンプレート（`summary_with_title` など）と Tsunagal のスレッドのタイトルがエントリごとに
+    # 呼ぶので、以前は投稿 1 件ごとにフィードの GET が 1 回増えていた。⚠ 題は `entries` が読んだ
+    # ときに覚える＝run ごとに新しくなる。run の外（CLI の `summary` など）では取りにいく。
     def prefix
-      return super || feedjira.title
+      return super || @feed_title || feedjira.title
     end
 
     def create_uri(href)

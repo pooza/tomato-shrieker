@@ -424,6 +424,7 @@ module TomatoShrieker
 
       assert_equal('boom', captured.first[:error].message)
       assert_equal({source: source.id, job: 'remind'}, captured.first[:tags])
+      assert_equal(['{{ default }}', 'remind'], captured.first[:fingerprint])
       assert_equal(0, SourceRunLog.where(source_id: source.id).count)
     end
 

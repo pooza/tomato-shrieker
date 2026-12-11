@@ -304,6 +304,8 @@ module TomatoShrieker
       assert_include(tags, '#fixture')
       assert_equal('remote tags dropped', captured.first[:message])
       assert_equal(feed.id, captured.first[:tags][:source])
+      assert_equal('entry_page', captured.first[:tags][:reason])
+      assert_equal(['{{ default }}', 'entry-page'], captured.first[:fingerprint])
     end
 
     # 4.22.0 リリース前レビュー: URL として読めないエントリでも、既定のタグと `extra_tags` は残す。

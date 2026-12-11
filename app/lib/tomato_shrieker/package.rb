@@ -52,10 +52,16 @@ module TomatoShrieker
     # 配信は成功したが、欠けたものがある（添付・タグ）ことを Sentry へ残す (#1687)。毎回起きる形だと、
     # warn のログにしか出ないまま緑が続く。⚠ メッセージは固定にする（Sentry のイシューを割らない・
     # URL を載せない）。
-    def self.capture_warning(message, source:, shrieker:)
+    # ⚠ 同じメッセージでも原因が違うもの（エントリのページ取得の失敗とモロヘイヤの失敗）は `reason:` で
+    # 別のイシューにする（#1832。`Source#run_error_sentry_options` と同じ形の fingerprint）。
+    def self.capture_warning(message, source:, shrieker:, reason: nil)
       return unless Sentry.initialized?
-      Sentry.capture_message(message, level: :warning,
-        tags: {source: source&.id, shrieker: shrieker.to_s})
+      options = {level: :warning, tags: {source: source&.id, shrieker: shrieker.to_s}}
+      if reason
+        options[:tags][:reason] = reason.to_s
+        options[:fingerprint] = ['{{ default }}', reason.to_s.tr('_', '-')]
+      end
+      Sentry.capture_message(message, **options)
     rescue => e
       # ⚠ 投稿を作った後で呼ぶので、報告の失敗で配信を失敗にしない（再実行すると二重に出る）。
       # ⚠ `warn` は使わない。daemon は stderr を捨てている。

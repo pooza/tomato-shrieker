@@ -75,7 +75,8 @@ module TomatoShrieker
     rescue => e
       logger.warn(source: feed.id, message: 'remote tags dropped', reason: 'entry page', url:,
         error: e)
-      Package.capture_warning('remote tags dropped', source: feed, shrieker: self.class)
+      Package.capture_warning('remote tags dropped', source: feed, shrieker: self.class,
+        reason: :entry_page)
       return nil
     end
 

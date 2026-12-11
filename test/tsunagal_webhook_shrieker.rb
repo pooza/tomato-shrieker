@@ -59,7 +59,7 @@ module TomatoShrieker
       assert_true(tmpl[:tag])
     end
 
-    # 🔴 #1825: エントリーのある投稿は `[prefix] 題` をスレッドのタイトルとして送る。
+    # 🔴 #1825: エントリのある投稿は `[prefix] 題` をスレッドのタイトルとして送る。
     def test_build_body_sends_entry_title
       body = tsunagal.build_body(template: template(nil, entry_title: 'v1.165.0', prefix: 'Release notes from synapse'))
 
@@ -71,13 +71,13 @@ module TomatoShrieker
       assert_equal('v1.165.0', tsunagal.build_body(template: template(nil, entry_title: 'v1.165.0'))[:title])
     end
 
-    # ⚠ エントリーの無いソース（定型文・コマンド）は title を送らない＝本文の 1 行目がタイトル。
+    # ⚠ エントリの無いソース（定型文・コマンド）は title を送らない＝本文の 1 行目がタイトル。
     def test_build_body_without_entry_sends_no_title
       assert_false(tsunagal.build_body(template: template(nil, prefix: 'x')).key?(:title))
       assert_false(tsunagal.build_body(template: template(nil, entry_title: ' ', prefix: 'x')).key?(:title))
     end
 
-    # 🔴 #1826 の Codex P2: IcalendarSource のエントリーは Hash。`.title` を呼ぶと落ちる。
+    # 🔴 #1826 の Codex P2: IcalendarSource のエントリは Hash。`.title` を呼ぶと落ちる。
     def test_build_body_sends_calendar_entry_title
       body = tsunagal.build_body(template: template(nil, entry: {title: '定例会', body: '説明'}, prefix: 'p'))
 
@@ -147,7 +147,7 @@ module TomatoShrieker
     end
 
     # Template のふりをする最小の stub。⚠ 実 Template は ERB を評価するので、
-    # ここでは「to_s が本文を返し、source.spoiler_text を持つ」ことだけ満たす。
+    # ここでは「to_s が本文を返し、source が spoiler_text / prefix を、entry が title を持つ」ことだけ満たす。
     def template(spoiler_text, entry_title: nil, prefix: nil, entry: nil)
       source = Object.new
       source.define_singleton_method(:spoiler_text) {spoiler_text}

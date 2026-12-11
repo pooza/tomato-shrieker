@@ -79,6 +79,20 @@ module TomatoShrieker
       assert_match(/スイパラ/, titles.last)
     end
 
+    # #1832: 同じ run の類似で落とした件数をログに残す（流れるはずだったものだけ数える）。
+    def test_target_entries_logs_dropped_count
+      source = build_source
+      deliverable!(source)
+      logged = []
+      fake = Object.new
+      fake.define_singleton_method(:info) {|values| logged.push(values)}
+      source.define_singleton_method(:logger) {fake}
+      stub_entries(source, ['同じタイトルの記事 - A', '同じタイトルの記事 - B', '同じタイトルの記事 - C'])
+      source.target_entries
+
+      assert_equal([{source: source.id, message: 'similar entries dropped', count: 2}], logged)
+    end
+
     # ⚠ `dedupe: false` なら同じ run でも畳まない。
     def test_target_entries_without_dedupe
       source = build_source('dedupe' => false)
