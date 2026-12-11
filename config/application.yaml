@@ -68,7 +68,7 @@ package:
     - tkoishi@b-shock.co.jp
   license: MIT
   url: https://github.com/pooza/tomato-shrieker
-  version: 4.22.1
+  version: 4.23.0
 nostr:
   # リレーが `OK`（NIP-20）を返すまで待つ秒数。返らなければそのリレーは失敗 (#1479)。
   publish:
