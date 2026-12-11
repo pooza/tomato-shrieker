@@ -172,11 +172,15 @@ module TomatoShrieker
     end
 
     # #1832: `/http/max_bytes` の型を検査する（`"10MB"` は ginseng-core まで素通りしていた）。
-    def test_schema_checks_http_max_bytes
-      errors = ->(value) {JSON::Validator.fully_validate(base_schema, {'http' => {'max_bytes' => value}})}
+    # #1829: `/command/max_bytes` も同じ。
+    def test_schema_checks_max_bytes
+      invalid = ['10MB', 0, -1, 1.5]
+      ['http', 'command'].each do |key|
+        errors = ->(value) {JSON::Validator.fully_validate(base_schema, {key => {'max_bytes' => value}})}
 
-      assert_empty(errors.call(10_485_760))
-      ['10MB', 0, -1, 1.5].each {|value| assert_not_empty(errors.call(value), value.inspect)}
+        assert_empty(errors.call(1_048_576), key)
+        invalid.each {|value| assert_not_empty(errors.call(value), "#{key} #{value.inspect}")}
+      end
     end
 
     # #1832: `/source_defaults` の 0 の長さも文字列で NG（ソース定義の側と揃える）。

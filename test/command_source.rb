@@ -179,6 +179,17 @@ module TomatoShrieker
       assert_false(source.instance_variable_get(:@command_mutex).locked?)
     end
 
+    # 🔴 #1829: 出力が上限を超えたら止めて取得段の失敗にする。文言に出力を載せない。
+    def test_exec_stops_at_max_bytes
+      source = build_secret_source('head -c 2000000 /dev/zero | tr "\\0" x; sleep 30')
+      started = Time.now
+      error = assert_raise(Ginseng::TooLargeError) {source.exec}
+
+      assert_operator(Time.now - started, :<, 10)
+      assert_not_include(error.message, 'xxxx')
+      assert_false(source.instance_variable_get(:@command_mutex).locked?)
+    end
+
     # ⚠ stderr が空（nil ではない）でも、stdout に書かれた理由を例外メッセージに載せる。
     def test_exec_reports_stdout_when_stderr_is_empty
       source = build_secret_source('echo "only on stdout"; exit 2')

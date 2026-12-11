@@ -40,6 +40,14 @@ module TomatoShrieker
       return value
     end
 
+    # 🔴 **出力の上限 (#1829)。**無いと、巨大な出力（改行の無い 1 行など）を丸ごと抱えてパーサが
+    # メモリを食う。超えたら上流が子のプロセスグループを止めて `Ginseng::TooLargeError` を上げ、
+    # その run は取得段の失敗になる（文言にコマンドも出力も載らない）。⚠ URL 側の `/http/max_bytes`
+    # とは分ける。コマンドの出力は数十 KB で、フィードより桁が小さい。
+    def command_max_bytes
+      return config['/command/max_bytes']
+    end
+
     # ⚠ **キーの有無で見る（#1692 の Codex P2）。**`present?` で見ると、空の `command`
     # （`''` / `[]`）を書いた定義が「コマンドではない」側へ流れる。
     def command?
@@ -91,7 +99,7 @@ module TomatoShrieker
         # ⚠ `Bundler.with_unbundled_env` で囲まない（#1715）。プロセス全体の `ENV` を差し替えて戻すので、
         # 並列のスレッドが差し替え後の `ENV` を控えて戻しうる。ginseng-core 4.2.0 から `exec` は `ENV` に
         # 触らず、子へ渡す環境（`spawn_env`）だけを組む。
-        command.exec(timeout: command_timeout)
+        command.exec(timeout: command_timeout, max_bytes: command_max_bytes)
         [command.stdout.to_s.scrub, command.stderr.to_s.scrub, command.status]
       rescue => e
         error = masked_exception(e)

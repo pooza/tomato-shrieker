@@ -137,6 +137,13 @@ properties:
       sample_size:
         type: integer
         minimum: 1
+  command:
+    type: object
+    properties:
+      # コマンドの出力の上限（#1829）。型の誤りは ginseng-core の `ArgumentError` になるので、ここで弾く。
+      max_bytes:
+        type: integer
+        minimum: 1
   http:
     type: object
     properties:
