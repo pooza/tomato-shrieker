@@ -28,10 +28,15 @@ module TomatoShrieker
       return @enclosures
     end
 
+    # ⚠ **JSON でない 1 本の URL も受ける（4.23.0 リリース前レビュー）。**iTunes の RSS は、feedjira が
+    # enclosure を素の文字列で返し、`EntryParser` の `||=` がそのまま保存する（本番 4 本・300 行）。
+    # 4.22.1 までは黙って `[]` に倒れて添付が一度も付かず、4.23.0 で warn にしたら配信のたびに鳴った。
     def enclosure_urls
-      urls = JSON.parse(enclosure_url.to_s)
+      return [] if enclosure_url.blank?
+      urls = JSON.parse(enclosure_url)
       return (urls.is_a?(Array) ? urls : [urls]).compact
     rescue JSON::ParserError => e
+      return [enclosure_url] if enclosure_url.match?(/\A[A-Za-z][A-Za-z0-9+.-]*:\S+\z/)
       logger.warn(source: values[:feed], message: 'enclosure dropped', error: e.class.to_s)
       return []
     end

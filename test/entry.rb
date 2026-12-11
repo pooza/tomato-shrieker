@@ -256,8 +256,35 @@ module TomatoShrieker
     def test_enclosures_broken_json
       entry = Entry.new
       entry.values[:enclosure_url] = '[broken'
+      logged = capture_warns(entry)
 
       assert_empty(entry.enclosures)
+
+      assert_equal(['enclosure dropped'], logged.map {|v| v[:message]})
+    end
+
+    # 🔴 4.23.0 リリース前レビュー: iTunes の RSS は enclosure を JSON でない素の URL で保存する。
+    # 1 本の URL として使い、warn は出さない（配信のたびに鳴っていた）。
+    def test_enclosures_plain_url
+      entry = Entry.new
+      entry.values[:enclosure_url] = 'https://feed.example.test/pic/1.jpg'
+      logged = capture_warns(entry)
+
+      assert_equal(['https://feed.example.test/pic/1.jpg'], entry.enclosures.map(&:to_s))
+
+      assert_empty(logged)
+      entry = Entry.new
+      entry.values[:enclosure_url] = nil
+
+      assert_empty(entry.enclosures)
+    end
+
+    def capture_warns(entry)
+      logged = []
+      fake = Object.new
+      fake.define_singleton_method(:warn) {|values| logged.push(values)}
+      entry.define_singleton_method(:logger) {fake}
+      return logged
     end
 
     def test_tags

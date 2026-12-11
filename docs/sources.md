@@ -98,8 +98,8 @@ source_defaults:
 
 スキーマの `format: uri`（`/source/feed`・`/source/url`・`/source/calendar`・`/source/ical`・`/source/news/url`・`/dest/hooks` など）は、**絶対 URI（スキーム必須）**を要求する。`example.com/feed` や空文字は NG。
 
-- ⚠ **この判定は ginseng-core の側にある**（1.18.0）。こちらのスキーマに書いてあるのは `format: uri` だけなので、効いていることは `SourceValidatorTest#test_invalid_uri_is_ng` で受けている
-- 📌 **`scheme://` の形も要る（#1839）。**URL のキーには `format: uri` に加えて `pattern: '^[A-Za-z][A-Za-z0-9+.-]*://'` を書いてある。`format: uri` だけでは、スキームの書き忘れ（`localhost:3000/clean` は `localhost` というスキームの絶対 URI）も、スラッシュの書き忘れ（`https:SECRET@host/x`）も通り、後者は userinfo がログのマスク（`scheme://` の形だけを見る）を素通りして平文で出る。スキーム自体は絞っていない（`webcal:` などを弾くため）。⚠ 指摘の行から値は落とす（`SourceValidator.readable`）。⚠ URL のキーを足すときは pattern も添える
+- ⚠ **この判定は ginseng-core の側にある**（1.18.0）。絶対 URI かどうかは `format: uri` だけで見ている（`scheme://` の形は下の pattern）ので、効いていることは `SourceValidatorTest#test_invalid_uri_is_ng` で受けている
+- 📌 **`scheme://` の形も要る（#1839）。**URL のキーには `format: uri` に加えて `pattern: '\A[A-Za-z][A-Za-z0-9+.-]*://'` を書いてある。`format: uri` だけでは、スキームの書き忘れ（`localhost:3000/clean` は `localhost` というスキームの絶対 URI）も、スラッシュの書き忘れ（`https:SECRET@host/x`）も通り、後者は userinfo がログのマスク（`scheme://` の形だけを見る）を素通りして平文で出る。スキーム自体は絞っていない（`webcal:` などを弾くため）。⚠ 先頭は `^` でなく `\A`（4.23.0 リリース前レビュー）。Ruby の `^` は行頭なので、`^` だと改行の後ろに正しい URL を足した値が通る。⚠ 指摘の行から値は落とす（`SourceValidator.readable`）。⚠ URL のキーを足すときは pattern も添える
 - `source.news` は `phrase`（空文字・空白だけは NG）か `url` のどちらかが要る。どちらも無い定義は「どのクラスにもマッチしない」で NG になる
 
 ## キーワードフィルタ（FeedSource 系共通）
