@@ -54,9 +54,9 @@ module TomatoShrieker
     # URL を載せない）。
     # ⚠ 同じメッセージでも原因が違うもの（エントリのページ取得の失敗とモロヘイヤの失敗）は `reason:` で
     # 別のイシューにする（#1832。`Source#run_error_sentry_options` と同じ形の fingerprint）。
-    def self.capture_warning(message, source:, shrieker:, reason: nil)
+    def self.capture_warning(message, source:, shrieker: nil, reason: nil)
       return unless Sentry.initialized?
-      options = {level: :warning, tags: {source: source&.id, shrieker: shrieker.to_s}}
+      options = {level: :warning, tags: {source: source&.id, shrieker: shrieker&.to_s}.compact}
       if reason
         options[:tags][:reason] = reason.to_s
         options[:fingerprint] = ['{{ default }}', reason.to_s.tr('_', '-')]

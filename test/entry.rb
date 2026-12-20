@@ -263,6 +263,46 @@ module TomatoShrieker
       assert_equal(['enclosure dropped'], logged.map {|v| v[:message]})
     end
 
+    # #1849: 落とした行から、どのエントリかを引ける。URL は出さない。
+    def test_enclosure_dropped_carries_entry_id
+      entry = @entries.first
+      entry.values[:enclosure_url] = ['https://feed.example.test:99999/pic.png?sig=SECRET'].to_json
+      logged = capture_warns(entry)
+
+      assert_empty(entry.enclosures)
+      assert_equal([entry.id], logged.map {|v| v[:entry]})
+      assert_not_include(logged.to_s, 'SECRET')
+    end
+
+    # 4.24.0 リリース前レビュー: http / https 以外と相対 URL は渡さない。
+    def test_enclosures_accept_only_http
+      entry = Entry.new
+      entry.values[:enclosure_url] = [
+        'javascript:alert(1)', 'data:image/png;base64,AA', 'file:///etc/passwd', '/a.png', '//cdn.example.com/a.png',
+        'HTTPS://feed.example.test/pic/1.png'
+      ].to_json
+      logged = capture_warns(entry)
+
+      assert_equal(1, entry.enclosures.size)
+      assert_equal(5, logged.size)
+      assert_equal(['enclosure dropped'], logged.map {|v| v[:message]}.uniq)
+    end
+
+    # 🔴 4.24.0 リリース前レビュー: 読めない URL はログのマスクを素通りするので、投稿の行に添付の URL を出さない。
+    def test_post_log_does_not_leak_enclosure_url
+      entry = @entries.first
+      entry.values[:enclosure_url] = ['http://exa mple/?sig=SECRET'].to_json
+      logged = []
+      fake = Object.new
+      [:info, :warn].each {|level| fake.define_singleton_method(level) {|values| logged.push(values)}}
+      entry.define_singleton_method(:logger) {fake}
+      entry.feed.define_singleton_method(:shriek) {|**| 1}
+      entry.shriek
+
+      assert_include(logged.map {|v| v[:message]}, 'post')
+      assert_not_include(logged.to_s, 'SECRET')
+    end
+
     # 🔴 4.23.0 リリース前レビュー: iTunes の RSS は enclosure を JSON でない素の URL で保存する。
     # 1 本の URL として使い、warn は出さない（配信のたびに鳴っていた）。
     def test_enclosures_plain_url
@@ -332,6 +372,8 @@ module TomatoShrieker
       assert_equal('remote tags dropped', captured.first[:message])
       assert_equal(feed.id, captured.first[:tags][:source])
       assert_equal('entry_page', captured.first[:tags][:reason])
+      # #1849: 宛先の失敗ではないので、`shrieker` のタグは付けない（`Entry` が入っていた）。
+      assert_false(captured.first[:tags].key?(:shrieker))
       assert_equal(['{{ default }}', 'entry-page'], captured.first[:fingerprint])
     end
 

@@ -34,18 +34,18 @@ GIT
 
 GIT
   remote: https://github.com/pooza/ginseng-fediverse.git
-  revision: d9843705e79611d7b9c2f1e1c948310c276977ae
+  revision: 293c8ba5f5b04914f30da68fe2070f2da513f1e5
   branch: main
   specs:
-    ginseng-fediverse (10.0.1)
+    ginseng-fediverse (10.0.2)
       ginseng-core (>= 2.1.0)
 
 GIT
   remote: https://github.com/pooza/ginseng-piefed.git
-  revision: 041eda1bf8bb926b74d38b50ccb0234a6c27d327
+  revision: 029c125e5c4b99ae68fb9756920eadb935c683ab
   branch: main
   specs:
-    ginseng-piefed (0.7.0)
+    ginseng-piefed (0.8.0)
       ginseng-core (>= 2.0.0)
 
 GIT
@@ -112,7 +112,7 @@ GEM
     base64 (0.3.0)
     bech32 (1.5.0)
       thor (>= 1.1.0)
-    bigdecimal (4.1.3)
+    bigdecimal (4.1.4)
     bip-schnorr (0.7.0)
       ecdsa_ext (~> 0.5.0)
     cgi (0.5.2)
@@ -121,7 +121,7 @@ GEM
     crack (1.0.1)
       bigdecimal
       rexml
-    crass (1.0.9)
+    crass (1.0.10)
     csv (3.3.7)
     date (3.5.1)
     drb (2.2.3)
@@ -183,7 +183,7 @@ GEM
       prism (~> 1.5)
     multi_xml (0.9.1)
       bigdecimal (>= 3.1, < 5)
-    net-imap (0.6.9)
+    net-imap (0.6.10)
       date
       net-protocol
     net-pop (0.1.2)
@@ -228,7 +228,7 @@ GEM
     rainbow (3.1.1)
     rake (13.4.2)
     regexp_parser (2.13.4)
-    resolv (0.8.2)
+    resolv (0.8.3)
     rexml (3.4.4)
     ricecream (0.2.1)
     rubocop (1.93.0)
@@ -299,7 +299,7 @@ GEM
     unicode-display_width (3.3.0)
       unicode-emoji (~> 4.3)
     unicode-emoji (4.3.0)
-    uri (1.1.3)
+    uri (1.1.4)
     webmock (3.26.2)
       addressable (>= 2.8.0)
       crack (>= 0.3.2)

@@ -41,7 +41,7 @@ scheduler プロセス生存 + DB 接続 + Rufus ジョブが 1 件以上、す�
 - ⚠ **保存の前（解析）で落ちたエントリは数えない。**行が無いので次の run が拾い直す。`shrieker_errors` の種別で分けている: `source#fetch`＝保存の前（数えない）・`source#entry`＝保存の後（数える）・`source#exec`＝エントリ処理の途中で run ごと落ちた（1 件と数える）
 - ⚠ **専用の列は無い。**件数は `shrieker_errors` のうち上の 2 種別（`source#entry` / `source#exec`）の合計
 - **根拠行は prune から守る（`last_entry_stage_ids`・#1687）。**確認しないまま保持期間（`/monitor/retention_days`）を過ぎても緑に戻らない
-- ⚠ **添付が付かない・タグが付かないは、ここには出ない。**`RemoteAttachment`（Mastodon / Misskey の直接経路）と PieFed のタグ付けは、失敗しても投稿を成功として数える。分かるのはログの warn `attachment dropped` / `tags not attached` と、同じ文言の Sentry の warning（#1687）。⚠ モロヘイヤのリモートのタグ付けの失敗も同じ扱い（4.20.0 から。warn `remote tags dropped`・ソースのタグだけで投稿する）。⚠ 添付の URL が読めないもの（4.23.0 から。warn `enclosure dropped`・#1839）はログだけで、Sentry へは送らない（URL を出さないため）
+- ⚠ **添付が付かない・タグが付かないは、ここには出ない。**`RemoteAttachment`（Mastodon / Misskey の直接経路）と PieFed のタグ付けは、失敗しても投稿を成功として数える。分かるのはログの warn `attachment dropped` / `tags not attached` と、同じ文言の Sentry の warning（#1687）。⚠ モロヘイヤのリモートのタグ付けの失敗も同じ扱い（4.20.0 から。warn `remote tags dropped`・ソースのタグだけで投稿する）。⚠ 添付の URL が読めないもの・http / https でないもの（4.23.0 から。warn `enclosure dropped`・#1839。4.24.0 から `entry` に行の id が付く）はログだけで、Sentry へは送らない（URL を出さないため）
 - ⚠ エラー率（`error_rate_24h`）は変えていない（`error` の run だけを数える）
 
 #### 定義は在るが読めないソース (#1605)
@@ -252,7 +252,7 @@ bin/shrieker source collisions --hours=24     # 同じ秒に発火したソー�
 | キー | 意味 |
 |------|------|
 | `/monitor/tolerance` | 実行遅延の猶予。文字列なら `'30m'` のような Rufus 形式、数値なら秒。既定は `/monitor/default_tolerance_seconds` |
-| `/monitor/silence_tolerance` | 無配信の許容期間。**未指定ならサイレント不発を検知しない**（opt-in） |
+| `/monitor/silence_tolerance` | 無配信の許容期間。**未指定ならサイレント不発を検知しない**（opt-in）。⚠ `tolerance` と同じく、1 秒未満（`0.5s`）は NG（4.24.0） |
 | `/monitor/error_streak_threshold` | 503 にする連続エラー回数。既定は `/monitor/error_streak_threshold`（#1558） |
 
 `silence_tolerance` はソースの性格に合わせて宣言する。年単位で正常に静かなソースに短い値を置くと過検知になる。**過検知は監視の信頼を壊す**ので、観測された最大の無配信間隔を上回る側に丸める。

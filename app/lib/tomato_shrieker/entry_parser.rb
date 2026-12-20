@@ -16,7 +16,8 @@ module TomatoShrieker
       search_tags
       dest = values.slice(:feed, :title, :summary, :url, :enclosure_url, :published)
       dest[:feed] ||= feed.id
-      dest[:enclosure_url] ||= enclosures.map(&:to_s).to_json
+      # ⚠ 必ず JSON の配列で保存する（#1849）。feedjira は素の文字列で返すので、`||=` だと形が混ざる。
+      dest[:enclosure_url] = enclosures.map(&:to_s).to_json
       # 🔴 **タイトルはここで `.sanitize` を掛けない (#1805)。**`FeedSource#entries` が
       # `fedi_sanitize`（HTML を剥がし実体参照を戻してから `#` / `@` を区切る）を済ませている。
       # ⚠⚠ ここでもう一段戻すと、二重にエンコードした `&amp;amp;#64;` が**区切った後で `@` に

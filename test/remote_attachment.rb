@@ -58,24 +58,45 @@ module TomatoShrieker
     end
 
     # 🔴 **4.15.0 リリース前レビュー: 読めない `Location` の全文をログに出さない。**
-    # ⚠ `URI::InvalidURIError` のメッセージは URL 全体を含み、読めない URL はログのマスクが
-    # 素通しにする＝リダイレクト先の署名が残る。クラス名だけを出す。
+    # ⚠ 読めない URL はログのマスクが素通しにする。ginseng-core が `GatewayError` に包んで伏せるので（#1849）、
+    # gem の本物の経路（リダイレクト）を通して確かめる。
     def test_dropped_log_does_not_leak_unparsable_location
-      shriekers.each do |shrieker|
-        logged = []
-        fake = Object.new
-        fake.define_singleton_method(:warn) {|values| logged.push(values)}
-        shrieker.define_singleton_method(:logger) {fake}
-        shrieker.define_singleton_method(:upload_remote_resource) do |_url, _params = {}|
-          raise ::URI::InvalidURIError, 'bad URI (is not URI?): "http://exa mple.com/a b?token=SECRET"'
-        end
+      ['https://[::1/a?token=SECRET', 'https://cdn.example.com:99999/a?token=SECRET'].each do |location|
+        stub_request(:get, 'https://cdn.example.com/a.png?sig=QUERY')
+          .to_return(status: 302, headers: {'Location' => location})
+        shriekers.each do |shrieker|
+          logged = []
+          fake = Object.new
+          fake.define_singleton_method(:warn) {|values| logged.push(values)}
+          shrieker.define_singleton_method(:logger) {fake}
+          shrieker.define_singleton_method(:remote_resource_host_validator) {->(_host) {true}}
 
-        assert_empty(shrieker.upload_attachments([{image_url: 'https://cdn.example.com/a.png?sig=QUERY'}]))
-        assert_equal(1, logged.size)
-        assert_equal('URI::InvalidURIError', logged.first[:error])
-        assert_equal('cdn.example.com', logged.first[:host])
-        assert_not_include(logged.first.to_s, 'SECRET')
-        assert_not_include(logged.first.to_s, 'QUERY')
+          assert_empty(shrieker.upload_attachments([{image_url: 'https://cdn.example.com/a.png?sig=QUERY'}]))
+          assert_equal(1, logged.size, location)
+          assert_match(/\AGinseng::GatewayError/, logged.first[:error], location)
+          assert_equal('cdn.example.com', logged.first[:host])
+          assert_not_include(logged.first.to_s, 'SECRET')
+          assert_not_include(logged.first.to_s, 'QUERY')
+        end
+      end
+    end
+
+    # 🔴 4.24.0 リリース前レビュー: `GatewayError` に包まれない `Location` でも、投稿ごと落とさない。
+    def test_unwrapped_location_is_dropped
+      ['mailto:SECRET', "https://cdn.example.com/\xff?token=SECRET"].each do |location|
+        stub_request(:get, 'https://cdn.example.com/a.png')
+          .to_return(status: 302, headers: {'Location' => location})
+        shriekers.each do |shrieker|
+          logged = []
+          fake = Object.new
+          fake.define_singleton_method(:warn) {|values| logged.push(values)}
+          shrieker.define_singleton_method(:logger) {fake}
+          shrieker.define_singleton_method(:remote_resource_host_validator) {->(_host) {true}}
+
+          assert_empty(shrieker.upload_attachments([{image_url: 'https://cdn.example.com/a.png'}]))
+          assert_equal(1, logged.size)
+          assert_not_include(logged.first.to_s, 'SECRET')
+        end
       end
     end
 
@@ -90,8 +111,7 @@ module TomatoShrieker
         assert_empty(shrieker.upload_attachments([{image_url: 'http://exa mple.com/?token=SECRET'}]))
         assert_nil(logged.first[:host])
         # ⚠ ginseng-core 7.1.2 から、読めない URL も `GatewayError` に包まれる（pooza/ginseng-core#770）。
-        #   CI は ginseng-* を main の先頭へ上げてから走るので、タグの前後どちらでも通す。
-        assert_match(/\A(Addressable::URI::InvalidURIError|Ginseng::GatewayError)\b/, logged.first[:error])
+        assert_match(/\AGinseng::GatewayError\b/, logged.first[:error])
         assert_not_include(logged.first.to_s, 'SECRET')
       end
     end
