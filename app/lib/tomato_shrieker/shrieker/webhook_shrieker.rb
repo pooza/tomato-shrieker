@@ -10,6 +10,9 @@ module TomatoShrieker
       'tsunagal' => 'TomatoShrieker::TsunagalWebhookShrieker',
     }.freeze
 
+    # Slack が全員・グループ宛ての通知に解釈する記法（`<!channel>`・`<!here|here>`・`<!subteam^S123>` など）。
+    GROUP_MENTION = /<(?=!(?:channel|here|everyone|subteam\^))/i
+
     # `/dest/hooks` の 1 要素から Shrieker を作る (#1493)。
     #
     # ⚠⚠ **`self.new` を差し替えてファクトリにしない。** 子クラスが継承した
@@ -70,6 +73,7 @@ module TomatoShrieker
       body = body.clone
       body[:template][:tag] = true
       body[:text] = body[:template].to_s.strip
+      body[:text] = defuse_group_mentions(body[:text]) if body[:template].entry
       if spoiler_text = body[:template].source.spoiler_text
         body[:spoiler_text] = spoiler_text
       end
@@ -77,6 +81,16 @@ module TomatoShrieker
       body[:room_id] ||= room_id if room_id
       body.delete(:template)
       return body
+    end
+
+    private
+
+    # 🔴 **エントリの本文に書かれた全員宛てのメンションを `< !channel>` に区切る (#1845)。**
+    # `/dest/sanitize` の口はどれも、二重にエンコードした `&amp;lt;!channel&amp;gt;` を `<!channel>` に戻す
+    # （`#` / `@` しか区切らない）。Slack は `<` の直後の `!` を通知に解釈するので、配信元が全員を呼べていた。
+    # ⚠ 掛けるのは第三者が書くエントリだけ。運用者が定型文やコマンドの出力に書いた `<!channel>` は意図なので残す。
+    def defuse_group_mentions(text)
+      return text.gsub(GROUP_MENTION, '< ')
     end
   end
 end
