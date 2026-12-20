@@ -1,5 +1,13 @@
 require 'feedjira'
 
+# 🔴 **普通の RSS / Atom の enclosure を `enclosure_url` に読む (#1850)。**feedjira の既定で `enclosure_url` に
+# 入るのは iTunes の RSS だけで、RSS は `image` に写し、Atom の `<link rel="enclosure">` は rel を捨てる。
+# ⚠ **`image` を代わりに使わない。**`media:thumbnail` / `media:content` と同じ欄で、GitHub の `releases.atom` では
+# 作者のアイコンが入る＝リリースの投稿のたびにアイコンが添付される（本番 4 本で実測）。
+Feedjira::Feed.add_common_feed_entry_element(:enclosure, value: :url, as: :enclosure_url)
+Feedjira::Feed.add_common_feed_entry_element(:link, value: :href, as: :enclosure_url,
+  with: {rel: 'enclosure'})
+
 module TomatoShrieker
   class FeedSource < Source
     include KeywordFilterable
@@ -182,9 +190,10 @@ module TomatoShrieker
     # ⚠ **`/dest/prefix` が無ければフィードの題を使う。run の中では取得し直さない（#1832）。**
     # テンプレート（`summary_with_title` など）と Tsunagal のスレッドのタイトルがエントリごとに
     # 呼ぶので、以前は投稿 1 件ごとにフィードの GET が 1 回増えていた。⚠ 題は `entries` が読んだ
-    # ときに覚える＝run ごとに新しくなる。run の外（CLI の `summary` など）では取りにいく。
+    # ときに覚える＝run ごとに新しくなる（題の無いフィードは nil のまま・#1849）。run の外（CLI の `summary` など）では取りにいく。
     def prefix
-      return super || @feed_title || feedjira.title
+      return super || @feed_title if defined?(@feed_title)
+      return super || feedjira.title
     end
 
     def create_uri(href)

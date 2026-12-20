@@ -22,13 +22,13 @@ definitions:
               - type: integer
                 minimum: 1
               - type: string
-                pattern: '\A(?=.*[1-9])((\d+(\.\d+)?[smhdwMy])+|\d+(\.\d+)?)\z'
+                pattern: '\A(?=.*(?<![\d.])0*[1-9]|.*[1-9]\d*[mhdwMy])((\d+(\.\d+)?[smhdwMy])+|\d+(\.\d+)?)\z'
           silence_tolerance:
             oneOf:
               - type: integer
                 minimum: 1
               - type: string
-                pattern: '\A(?=.*[1-9])((\d+(\.\d+)?[smhdwMy])+|\d+(\.\d+)?)\z'
+                pattern: '\A(?=.*(?<![\d.])0*[1-9]|.*[1-9]\d*[mhdwMy])((\d+(\.\d+)?[smhdwMy])+|\d+(\.\d+)?)\z'
           error_streak_threshold:
             type: integer
             minimum: 1

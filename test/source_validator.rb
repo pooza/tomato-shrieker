@@ -45,8 +45,9 @@ module TomatoShrieker
 
     # #1832: 0 の長さは文字列でも NG（整数の 0 と揃える・`/schedule/retry/interval` と同じ）。
     def test_zero_duration_string_is_ng
-      zeros = ['0s', '0', '0.0m', '0d0h']
-      others = ['0.5s', '10m', '1d0h']
+      # ⚠ 1 秒未満も NG（#1849）。読む側（`Source#parse_duration`）が `to_i` で 0 に切り捨てる。
+      zeros = ['0s', '0', '0.0m', '0d0h', '0.5s', '0.5', '0.25s']
+      others = ['1.5s', '1', '10', '10m', '0.5m', '0.05m', '1d0h', '0d1h']
       ['tolerance', 'silence_tolerance'].each do |key|
         feed = ->(value) {SourceValidator.validate('source' => {'feed' => 'https://example.com/f'}, 'dest' => HOOKS, 'monitor' => {key => value})}
 
@@ -274,6 +275,23 @@ module TomatoShrieker
 
       assert_not_empty(errors)
       errors.each {|v| assert_not_includes(v, 'SECRET')}
+    end
+
+    # #1849: Nostr のリレーは WebSocket の URL だけ。
+    def test_nostr_relays
+      relays = lambda do |value|
+        SourceValidator.validate(
+          'source' => {'feed' => 'https://example.com/f'},
+          'dest' => {'nostr' => {'private_key' => 'k', 'relays' => [value]}},
+        )
+      end
+
+      ['wss://relay.example.com', 'ws://localhost:7000/', 'WSS://relay.example.com'].each do |value|
+        assert_empty(relays.call(value), value)
+      end
+      ['relay.example.com', 'wss:relay.example.com', 'https://relay.example.com'].each do |value|
+        assert_not_empty(relays.call(value), value)
+      end
     end
 
     # ⚠ 過剰に弾かないこと。本番にある形（ポートつき・`.local`・エンコード済みのクエリ・

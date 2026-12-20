@@ -206,6 +206,7 @@ dest:
 
 落ちるのは、IP アドレスのリテラル・ドットを含まない名前（`localhost`）・内部や予約アドレスに解決される名前・解決できない名前・それらへのリダイレクト。要求は 1 本も出ない。⚠ **`/etc/hosts` は見ない**（DNS だけ）。⚠ **名前解決の一時的な失敗も同じ扱いで、再送しない。**🔴 **プロキシ環境（`http_proxy` / `https_proxy`）では添付が全部落ち、リモートのタグ付けもソースのタグだけになる**（どちらも、検証したアドレスへ接続を固定できないため）。⚠ **IP アドレスを直に書いた画像 URL（`http://203.0.113.1/a.png`）も落ちる**（公開のアドレスでも）。
 
+- 📌 **添付になるのは RSS の `<enclosure>` と Atom の `<link rel="enclosure">` だけ（4.24.0・#1850）。**4.23.0 までは iTunes の RSS（`xmlns:itunes` のあるフィード）でしか動いていなかった。`media:thumbnail` / `media:content` は拾わない（GitHub の `releases.atom` では作者のアイコンが入る）。RSS の中の `<atom:link rel="enclosure">`（Mastodon 公式ブログ）も拾わない。⚠ Webhook 宛てにも `image_url` として渡る
 - 🔴 **取れなかった添付は落とし、本文は投稿する。**ログに warn `attachment dropped`（`source` / `shrieker` / `host` / `error`）が残る。⚠ 添付の失敗で投稿ごと落とすと、**enclosure に 1 本おかしな URL が混ざっただけでそのエントリが宛先に届かなくなる**（Entry は作成済みなので次の run でも拾われない）
 - リモートのタグ付けが拒否されたら、ソースのタグだけで投稿する（ログに error）
 - ⚠ **添付の検証は gem（ginseng-fediverse 6.0.0 以降）の既定。**tomato 側に自前の検証は置いていない＝版を戻すと守りも消える（`RemoteAttachmentTest` が赤くなる）

@@ -101,6 +101,39 @@ module TomatoShrieker
       assert_requested(:get, url, times: 1)
     end
 
+    # #1849: 題の無いフィードでも、エントリごとに取り直さない。
+    def test_prefix_does_not_refetch_untitled_feed
+      url = 'https://feed.example.test/untitled.rss'
+      stub_request(:get, url).to_return(body: rss_item(''))
+      source = FeedSource.new('id' => FIXTURE_ID, 'source' => {'feed' => url})
+      source.entries.to_a
+
+      3.times {assert_nil(source.prefix)}
+
+      assert_requested(:get, url, times: 1)
+    end
+
+    # 🔴 #1850: 普通の RSS / Atom の enclosure を添付として読む。iTunes も同じ形（JSON の配列）で保存する。
+    # ⚠ `media:thumbnail` / `media:content`（GitHub の `releases.atom` では作者のアイコン）は拾わない。
+    def test_enclosures_are_read_from_feed
+      enclosure = '<enclosure url="https://feed.example.test/a.png" type="image/png" length="1"/>'
+      thumbnail = '<media:thumbnail url="https://feed.example.test/icon.png"/>'
+      media = 'xmlns:media="http://search.yahoo.com/mrss/"'
+      itunes = 'xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"'
+
+      assert_equal(['https://feed.example.test/a.png'], parsed_enclosures(rss_item(enclosure)))
+      assert_equal(['https://feed.example.test/a.png'], parsed_enclosures(rss_item(enclosure + thumbnail, media)))
+      assert_equal(['https://feed.example.test/a.png'], parsed_enclosures(rss_item(enclosure, itunes)))
+      assert_empty(parsed_enclosures(rss_item(thumbnail, media)))
+      assert_empty(parsed_enclosures(rss_item('')))
+      assert_equal(['https://feed.example.test/b.png'], parsed_enclosures(<<~XML))
+        <?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>t</title><id>x</id><entry>
+        <title>a</title><id>i</id><link rel="alternate" type="text/html" href="https://feed.example.test/1"/>
+        <link rel="enclosure" type="image/png" href="https://feed.example.test/b.png"/>
+        <updated>2026-12-20T00:00:00Z</updated></entry></feed>
+      XML
+    end
+
     # #1687: 保存の後で落ちたエントリは、Sentry のタグでも拾い直せる失敗と分ける。
     def test_lost_entry_is_tagged_as_entry_stage
       captured = []
@@ -252,6 +285,27 @@ module TomatoShrieker
     end
 
     private
+
+    def rss_item(body, namespace = '')
+      return <<~XML
+        <?xml version="1.0"?><rss version="2.0" #{namespace}><channel><item><title>a</title>
+        <link>https://feed.example.test/1</link><pubDate>Sun, 20 Dec 2026 00:00:00 +0900</pubDate>#{body}
+        </item></channel></rss>
+      XML
+    end
+
+    # 保存する値（`EntryParser`）を、配信で読む側（`Entry#enclosures`）まで通す。
+    def parsed_enclosures(xml)
+      source = FeedSource.new(fixture_params)
+      source.define_singleton_method(:feedjira) {Feedjira.parse(xml)}
+      parser = EntryParser.new(source.entries.first)
+      parser.feed = source
+      entry = Entry.new
+      entry.values.merge!(parser.parse)
+
+      assert_kind_of(Array, JSON.parse(entry.enclosure_url))
+      return entry.enclosures.map(&:to_s)
+    end
 
     def fixture_params
       return {'id' => FIXTURE_ID, 'source' => {'feed' => 'https://example.com/f.rss'}}
