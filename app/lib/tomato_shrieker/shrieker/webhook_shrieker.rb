@@ -10,8 +10,9 @@ module TomatoShrieker
       'tsunagal' => 'TomatoShrieker::TsunagalWebhookShrieker',
     }.freeze
 
-    # Slack が全員・グループ宛ての通知に解釈する記法（`<!channel>`・`<!here|here>`・`<!subteam^S123>` など）。
-    GROUP_MENTION = /<(?=!(?:channel|here|everyone|subteam\^))/i
+    # Slack が全員・グループ宛ての通知に解釈する記法（`<!channel>`・`<!here|here>`・`<!subteam^S123>` など。
+    # `<!group>` は `<!channel>` の古い別名）。
+    GROUP_MENTION = /<(?=!(?:channel|group|here|everyone|subteam\^))/i
 
     # `/dest/hooks` の 1 要素から Shrieker を作る (#1493)。
     #

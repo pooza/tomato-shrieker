@@ -49,7 +49,8 @@ properties:
       tolerance:
         # 実行遅延の猶予。数値（秒）または Rufus::Scheduler 形式の文字列（例: "10m"）
         # `null` は種別の既定（/source_defaults）を外す（#1559）
-        # ⚠ 1 秒未満（"0.5s"）は NG。読む側が整数の秒に切り捨てて 0 になる（#1849）
+        # ⚠ 秒で書いた 1 秒未満（"0.5s"・"0.5"）は NG。読む側が整数の秒に切り捨てて 0 になる（#1849）。
+        # "0.01m" のような分以上の小数までは見ない。同じ式が 4 か所（下の silence_tolerance と base.yaml）にある
         # 文字列は silence_tolerance と同じく Rufus の duration 形式に限る（#1781・/source_defaults と揃える）
         oneOf:
           - type: integer

@@ -27,6 +27,7 @@ module TomatoShrieker
       '&amp;lt;!channel&amp;gt;',
       '&amp;lt;!here|here&amp;gt;',
       '&amp;lt;!EVERYONE&amp;gt;',
+      '&amp;lt;!group&amp;gt;',
       '&amp;lt;!subteam^S1&amp;gt;',
     ].freeze
     PATTERNS = ['html', 'fedi', 'mastodon'].product(['title', 'summary_with_title']).freeze
@@ -46,9 +47,9 @@ module TomatoShrieker
 
     # ⚠ 通知にならない `<` は崩さない。
     def test_other_angle_brackets_are_kept
-      text = feed_text('1 &amp;lt; 2 &amp;lt;!channels are fun', sanitize: 'html', template: 'title')
+      text = feed_text('1 &amp;lt; 2 &amp;lt;!-- x &amp;lt;@U1', sanitize: 'html', template: 'title')
 
-      assert_include(text, '1 < 2')
+      assert_include(text, '1 < 2 <!-- x <@U1')
     end
 
     # ⚠ 運用者が定型文に書いたものは意図なので、そのまま送る。
