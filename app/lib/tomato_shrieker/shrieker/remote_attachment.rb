@@ -17,8 +17,8 @@ module TomatoShrieker
   # 投稿が成功として続く**＝監視には出ないので、warn `attachment dropped` と Sentry の warning で残す。
   # ⚠ 受信の上限を超えたものも `Ginseng::TooLargeError`（`GatewayError` の子）で同じく落ちる（#1814）。
   # 🔴 **上限は Mastodon の動画の上限（99 MiB）に下げる（#1832・ユーザー決定）。**gem の既定は 256 MiB で、
-  # `/http/max_bytes`（10 MiB）の 25 倍。本文は丸ごとメモリに持つので、1 エントリ 4 本 × エントリの並列 ×
-  # 添付の並列で、配信元に GB 単位のメモリを持たせうる。Mastodon に上がらない大きさは取っても意味がない。
+  # `/http/max_bytes`（10 MiB）の 25 倍。本文は丸ごとメモリに持つので、エントリの並列の数だけ
+  # 掛かり、配信元に GB 単位のメモリを持たせうる。Mastodon に上がらない大きさは取っても意味がない。
   # ⚠ Misskey（既定の `maxFileSize` 250 MB）も同じ上限にする＝ Mastodon と揃える。
   module RemoteAttachment
     # Mastodon の `MediaAttachment::VIDEO_LIMIT`（`99.megabytes`）。
@@ -28,29 +28,25 @@ module TomatoShrieker
       return MAX_BYTES
     end
 
+    # ⚠ **1 本ずつ上げる（#1849）。**本文を丸ごとメモリに持つので、並べると 1 エントリで 99 MiB × 4 本になる。
     def upload_attachments(attachments, source: nil)
-      in_threads = Parallel.processor_count * 2
-      ids = Parallel.map(attachments, in_threads:) do |v|
-        upload_attachment(v[:image_url], source:)
-      end
-      return ids.compact
+      return attachments.filter_map {|v| upload_attachment(v[:image_url], source:)}
     end
 
     private
 
     # ⚠ **ログに出すのはホストまで。**署名付きの画像 URL はクエリに資格情報を持つ。
-    # ⚠ 読めない URL は、ginseng-core 7.2.0 からは URL そのものも（`parse_request_uri`）
-    # `GatewayError` で上がる（メッセージは伏せてある）。`URI::InvalidURIError` /
-    # `Addressable::URI::InvalidURIError` を並べているのは、それより前の版の名残の受け口（#1839）。
+    # ⚠ 読めない URL は、渡した URL もリダイレクト先の `Location` も、ginseng-core 7.2.0 から
+    # `GatewayError` で上がる（メッセージは伏せてある・#1849）。
     def upload_attachment(url, source: nil)
       return upload_remote_resource(url, {response: :id})
-    rescue Ginseng::GatewayError, ::URI::InvalidURIError, Addressable::URI::InvalidURIError => e
+    rescue Ginseng::GatewayError => e
       logger.warn(
         source: source&.id,
         shrieker: self.class.to_s,
         message: 'attachment dropped',
         host: attachment_host(url),
-        error: dropped_reason(e),
+        error: Package.error_message(e),
       )
       Package.capture_warning('attachment dropped', source:, shrieker: self.class)
       return nil
@@ -60,17 +56,6 @@ module TomatoShrieker
       return Ginseng::URI.parse(url.to_s)&.host
     rescue Addressable::URI::InvalidURIError
       return nil
-    end
-
-    # 🔴 **`InvalidURIError` はクラス名だけを出す（4.15.0 リリース前レビュー）。**メッセージは
-    # `bad URI (is not URI?): "<Location 全体>"` で、**読めない URL はログのマスクが素通しに
-    # する**ので、リダイレクト先の署名がそのまま残る（実測）。ほかは `Package.error_message`
-    # を通す（docs/CLAUDE.md。クラス名が付き、文字コードとマスクも通る）。
-    def dropped_reason(error)
-      if [::URI::InvalidURIError, Addressable::URI::InvalidURIError].any? {|v| error.is_a?(v)}
-        return error.class.to_s
-      end
-      return Package.error_message(error)
     end
   end
 end

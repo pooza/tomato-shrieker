@@ -28,19 +28,6 @@ module TomatoShrieker
       return @enclosures
     end
 
-    # ⚠ **JSON でない 1 本の URL も受ける（4.23.0 リリース前レビュー）。**iTunes の RSS は、feedjira が
-    # enclosure を素の文字列で返し、`EntryParser` の `||=` がそのまま保存する（本番 4 本・300 行）。
-    # 4.22.1 までは黙って `[]` に倒れて添付が一度も付かず、4.23.0 で warn にしたら配信のたびに鳴った。
-    def enclosure_urls
-      return [] if enclosure_url.blank?
-      urls = JSON.parse(enclosure_url)
-      return (urls.is_a?(Array) ? urls : [urls]).compact
-    rescue JSON::ParserError => e
-      return [enclosure_url] if enclosure_url.match?(/\A[A-Za-z][A-Za-z0-9+.-]*:\S+\z/)
-      logger.warn(source: values[:feed], message: 'enclosure dropped', error: e.class.to_s)
-      return []
-    end
-
     def tags
       unless @tags
         tags = Ginseng::Fediverse::TagContainer.new
@@ -80,8 +67,7 @@ module TomatoShrieker
     rescue => e
       logger.warn(source: feed.id, message: 'remote tags dropped', reason: 'entry page', url:,
         error: e)
-      Package.capture_warning('remote tags dropped', source: feed, shrieker: self.class,
-        reason: :entry_page)
+      Package.capture_warning('remote tags dropped', source: feed, reason: :entry_page)
       return nil
     end
 
@@ -174,11 +160,30 @@ module TomatoShrieker
 
     private
 
+    # ⚠ **JSON でない 1 本の URL も受ける（4.23.0 リリース前レビュー）。**4.23.0 までの iTunes の RSS の行は、
+    # 素の文字列で保存されている（本番 4 本・300 行）。4.24.0 からは JSON の配列で保存する（#1849）。
+    def enclosure_urls
+      return [] if enclosure_url.blank?
+      urls = JSON.parse(enclosure_url)
+      return (urls.is_a?(Array) ? urls : [urls]).compact
+    rescue JSON::ParserError => e
+      return [enclosure_url] if enclosure_url.match?(/\A[A-Za-z][A-Za-z0-9+.-]*:\S+\z/)
+      warn_enclosure_dropped(e)
+      return []
+    end
+
     def parse_enclosure(url)
       return Ginseng::URI.parse(url.to_s)
     rescue Addressable::URI::InvalidURIError => e
-      logger.warn(source: values[:feed], message: 'enclosure dropped', error: e.class.to_s)
+      warn_enclosure_dropped(e)
       return nil
+    end
+
+    # ⚠ URL は出さない（`enclosures` の注意）。行は `entry` の id で引ける。
+    def warn_enclosure_dropped(error)
+      logger.warn(
+        source: values[:feed], entry: id, message: 'enclosure dropped', error: error.class.to_s,
+      )
     end
   end
 end
