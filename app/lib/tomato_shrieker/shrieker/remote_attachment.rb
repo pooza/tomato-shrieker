@@ -28,7 +28,8 @@ module TomatoShrieker
       return MAX_BYTES
     end
 
-    # ⚠ **1 本ずつ上げる（#1849）。**本文を丸ごとメモリに持つので、並べると 1 エントリで 99 MiB × 4 本になる。
+    # ⚠ **1 本ずつ上げる（#1849）。**本文を丸ごとメモリに持つ。フィードから入るのは 1 エントリ 1 本だが、
+    # 複数本を持つ古い行（4.23.0 以前）もありうる。
     def upload_attachments(attachments, source: nil)
       return attachments.filter_map {|v| upload_attachment(v[:image_url], source:)}
     end
@@ -36,17 +37,20 @@ module TomatoShrieker
     private
 
     # ⚠ **ログに出すのはホストまで。**署名付きの画像 URL はクエリに資格情報を持つ。
-    # ⚠ 読めない URL は、渡した URL もリダイレクト先の `Location` も、ginseng-core 7.2.0 から
+    # ⚠ 読めない URL は、渡した URL もリダイレクト先の `Location` も、ginseng-core 7.1.2 から
     # `GatewayError` で上がる（メッセージは伏せてある・#1849）。
+    # 🔴 **ただし `Location: mailto:x` は `URI::InvalidComponentError`（`InvalidURIError` ではない `URI::Error`
+    # の子）、不正な UTF-8 は `ArgumentError` のまま上がる（4.24.0 リリース前レビュー）。**受けないと、配信元が
+    # リダイレクト先を細工するだけで投稿ごと落ちる。⚠ メッセージに行き先が載るので、クラス名だけを出す。
     def upload_attachment(url, source: nil)
       return upload_remote_resource(url, {response: :id})
-    rescue Ginseng::GatewayError => e
+    rescue Ginseng::GatewayError, ::URI::Error, ArgumentError => e
       logger.warn(
         source: source&.id,
         shrieker: self.class.to_s,
         message: 'attachment dropped',
         host: attachment_host(url),
-        error: Package.error_message(e),
+        error: e.is_a?(Ginseng::GatewayError) ? Package.error_message(e) : e.class.to_s,
       )
       Package.capture_warning('attachment dropped', source:, shrieker: self.class)
       return nil

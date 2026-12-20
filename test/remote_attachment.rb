@@ -81,6 +81,25 @@ module TomatoShrieker
       end
     end
 
+    # 🔴 4.24.0 リリース前レビュー: `GatewayError` に包まれない `Location` でも、投稿ごと落とさない。
+    def test_unwrapped_location_is_dropped
+      ['mailto:SECRET', "https://cdn.example.com/\xff?token=SECRET"].each do |location|
+        stub_request(:get, 'https://cdn.example.com/a.png')
+          .to_return(status: 302, headers: {'Location' => location})
+        shriekers.each do |shrieker|
+          logged = []
+          fake = Object.new
+          fake.define_singleton_method(:warn) {|values| logged.push(values)}
+          shrieker.define_singleton_method(:logger) {fake}
+          shrieker.define_singleton_method(:remote_resource_host_validator) {->(_host) {true}}
+
+          assert_empty(shrieker.upload_attachments([{image_url: 'https://cdn.example.com/a.png'}]))
+          assert_equal(1, logged.size)
+          assert_not_include(logged.first.to_s, 'SECRET')
+        end
+      end
+    end
+
     # #1687: 読めない URL（`Addressable`）も投稿ごと落とさない。URL はログに残さない。
     def test_unparsable_url_is_dropped
       shriekers.each do |shrieker|

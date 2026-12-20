@@ -125,7 +125,7 @@ FeedSource 系は、取得元の **404 も再送する**（`HTTP#retry_not_found
 | WebhookShrieker | `/dest/hooks` | Slack Incoming Webhooks 互換の宛先の配列（Discord は末尾に `/slack`）。URL 文字列のほかオブジェクト形式も可 → [Webhook 宛先の指定形式](#webhook-宛先の指定形式) |
 | LineShrieker | `/dest/line/user_id`, `/dest/line/token` | チャンネルアクセストークン（長期） |
 | PieFedShrieker | `/dest/piefed/host`, `/dest/piefed/user_id`, `/dest/piefed/password`, `/dest/piefed/community_id` | `host` は**ホスト名だけ**（接続先は常に `https://<host>`。スキーム・ポート・パスを書くと `source validate` が NG にする）。⚠ 国際化ドメインは **punycode（`xn--…`）で書く**（スキーマが ASCII だけを受ける・#1704）。`community_id` は整数。`/dest/piefed/template`。API の版は `config/local.yaml` の `/piefed/api/version`（デフォルト alpha）。宛先ごとに変えるなら `/dest/piefed/api_version` |
-| NostrShrieker | `/dest/nostr/private_key` | nsec 形式対応。リレーは `/dest/nostr/relays`（ソース単位）、無ければ `/nostr/relays`（application.yaml） |
+| NostrShrieker | `/dest/nostr/private_key` | nsec 形式対応。リレーは `/dest/nostr/relays`（ソース単位）、無ければ `/nostr/relays`（application.yaml）。ソース単位のものは `ws://` / `wss://` だけ（4.24.0。全体の側は検査しない） |
 
 🔴 **宛先はリダイレクトを追わない（4.14.0・ginseng-core 2.0.0）。宛先の URL は `https://` の最終オリジンで書く。**宛先が 3xx を返すと、その配信は `Ginseng::GatewayError: Bad response 301`（など）で失敗する。これまでは 301 / 302 を追って GET に化け、本文が落ちたまま「成功」と数えていた。⚠ `bin/shrieker source validate` は `/dest/hooks`・`/dest/mastodon/url`・`/dest/misskey/url` が `http://` のとき WARN を出す（`disable: true` の定義には出さない）。読み方は [monitoring.md](monitoring.md#bad-response-3xx-の読み方)。
 
@@ -152,7 +152,7 @@ FeedSource 系は、取得元の **404 も再送する**（`HTTP#retry_not_found
 - ⚠ **`mastodon` を Misskey の宛先が混ざるソースに使わない。**Misskey がリンク化するのに Mastodon はしない位置（`曲名#featuring` など）が素通りし、Misskey でタグやメンションになる
 - ⚠ Webhook の先（モロヘイヤ）が Mastodon か Misskey かは定義からは分からない。書くときに宛先のサーバーを確かめる
 - 🔴 **区切りは必ず最後の段に置く（4.22.0・#1805）。**区切った後で HTML を剥がし直すと、二重にエンコードした実体参照（`&amp;amp;#64;`）が区切りの後で `@` に戻る。4.21.0 までは `EntryParser#parse` がタイトルをもう一度 `.sanitize` していて、配信元がボットに任意のメンション・タグを付けさせられた。切り替えの時点で本番のフィードに載っていたタイトル 887 件は、新旧で差が 0 件（＝再投稿は起きない）
-- 🔴 **Webhook 宛ては、エントリの中の `<!channel>` / `<!here>` / `<!everyone>` / `<!subteam^…>`（Slack の全員・グループ宛ての通知）を `< !channel>` に区切る（4.24.0・#1845）。**3 つの値のどれでも、二重エンコードから `<!channel>` に戻っていた。`/dest/sanitize` とは別に `WebhookShrieker` が常に掛ける（本文も含む）。⚠ 運用者が定型文（`/source/text`）やコマンドの出力に書いたものは意図なので残す。⚠ 個人宛て（`<@U123>`）は区切らない
+- 🔴 **Webhook 宛ては、エントリの中の `<!channel>` / `<!group>` / `<!here>` / `<!everyone>` / `<!subteam^…>`（Slack の全員・グループ宛ての通知）を `< !channel>` に区切る（4.24.0・#1845）。**3 つの値のどれでも、二重エンコードから `<!channel>` に戻っていた。`/dest/sanitize` とは別に `WebhookShrieker` が常に掛ける（本文も含む）。⚠ 運用者が定型文（`/source/text`）やコマンドの出力に書いたものは意図なので残す。⚠ 個人宛て（`<@U123>`）は区切らない
 - ⚠ **フィードの本文（summary）は区切らない。**HTML を剥がすだけなので、`template: summary` / `summary_with_title` のソースでは、本文に書かれた `@user@host` / `#tag` がそのまま投稿先でメンション・タグになる。信用できない配信元の本文を流すなら `template: title` にする（2026-11 時点で本番の直近 60 日の本文にメンションの形は 0 件）
 - 📌 **本番は 2026-11-15（4.21.0 のデプロイ後）に、Mastodon 宛ての 50 本を `mastodon` へ切り替えた（#1792）。**除外したのは Misskey 宛ての `lovelink` と `html` の 10 本。切り替え前の定義の控えは本番の `tmp/sources.bak-202611151440`。⚠ **切り替えの後で `#` / `@` まわりの見た目や重複投稿がおかしくなったら、まず #1792 を読む**（タイトルが変わると一意索引をすり抜けて再投稿される条件・Misskey 混在の見分け方を書いてある）
 
@@ -201,12 +201,12 @@ dest:
 
 | 経路 | 何を取りにいくか | 効くソース |
 | --- | --- | --- |
-| 添付（`RemoteAttachment`） | フィードの enclosure（先頭 4 件）を取り、投稿先へ上げる | `/dest/mastodon` / `/dest/misskey` の**直接経路**だけ。⚠ Webhook は `image_url` を渡すだけで、取りにいくのはモロヘイヤ側 |
+| 添付（`RemoteAttachment`） | フィードの enclosure（1 エントリ 1 本。複数あれば先頭）を取り、投稿先へ上げる | `/dest/mastodon` / `/dest/misskey` の**直接経路**だけ。⚠ Webhook は `image_url` を渡すだけで、取りにいくのはモロヘイヤ側 |
 | リモートのタグ付け（`Entry#nokogiri`） | エントリの URL のページ（h1〜h3 / title / meta のテキスト） | `/dest/mulukhiya/tagging/enable: true` のソース |
 
 落ちるのは、IP アドレスのリテラル・ドットを含まない名前（`localhost`）・内部や予約アドレスに解決される名前・解決できない名前・それらへのリダイレクト。要求は 1 本も出ない。⚠ **`/etc/hosts` は見ない**（DNS だけ）。⚠ **名前解決の一時的な失敗も同じ扱いで、再送しない。**🔴 **プロキシ環境（`http_proxy` / `https_proxy`）では添付が全部落ち、リモートのタグ付けもソースのタグだけになる**（どちらも、検証したアドレスへ接続を固定できないため）。⚠ **IP アドレスを直に書いた画像 URL（`http://203.0.113.1/a.png`）も落ちる**（公開のアドレスでも）。
 
-- 📌 **添付になるのは RSS の `<enclosure>` と Atom の `<link rel="enclosure">` だけ（4.24.0・#1850）。**4.23.0 までは iTunes の RSS（`xmlns:itunes` のあるフィード）でしか動いていなかった。`media:thumbnail` / `media:content` は拾わない（GitHub の `releases.atom` では作者のアイコンが入る）。RSS の中の `<atom:link rel="enclosure">`（Mastodon 公式ブログ）も拾わない。⚠ Webhook 宛てにも `image_url` として渡る
+- 📌 **添付になるのは RSS の `<enclosure>` と Atom の `<link rel="enclosure">` だけ（4.24.0・#1850）。**4.23.0 までは iTunes の RSS（`xmlns:itunes` のあるフィード）でしか動いていなかった。`media:thumbnail` / `media:content` は拾わない（GitHub の `releases.atom` では作者のアイコンが入る）。RSS の中の `<atom:link rel="enclosure">`（Mastodon 公式ブログ）も拾わない。⚠ Webhook 宛てにも `image_url` として渡る。⚠ **種類（`type`）は見ない**＝音声・動画・PDF も渡る（直接経路では 99 MiB まで取りにいき、投稿先が断れば `attachment dropped`）。http / https 以外の URL と相対 URL は落とす（`enclosure dropped`）
 - 🔴 **取れなかった添付は落とし、本文は投稿する。**ログに warn `attachment dropped`（`source` / `shrieker` / `host` / `error`）が残る。⚠ 添付の失敗で投稿ごと落とすと、**enclosure に 1 本おかしな URL が混ざっただけでそのエントリが宛先に届かなくなる**（Entry は作成済みなので次の run でも拾われない）
 - リモートのタグ付けが拒否されたら、ソースのタグだけで投稿する（ログに error）
 - ⚠ **添付の検証は gem（ginseng-fediverse 6.0.0 以降）の既定。**tomato 側に自前の検証は置いていない＝版を戻すと守りも消える（`RemoteAttachmentTest` が赤くなる）

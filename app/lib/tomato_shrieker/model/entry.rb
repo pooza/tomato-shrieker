@@ -24,7 +24,7 @@ module TomatoShrieker
     # 角括弧の中が IP でないホストも読めない形になったので、対象が広がっていた。
     # ⚠ ログに URL を出さない（読めない URL はログのマスクを素通りする＝署名が平文で残る）。
     def enclosures
-      @enclosures ||= enclosure_urls.filter_map {|url| parse_enclosure(url)}.select(&:absolute?)
+      @enclosures ||= enclosure_urls.filter_map {|url| parse_enclosure(url)}
       return @enclosures
     end
 
@@ -101,7 +101,9 @@ module TomatoShrieker
       )
       # feed.shriek は宛先ごとの例外を内部で握るので、件数を添えないと「投稿した」の
       # 意味にならない。delivered: 0 は全宛先失敗か宛先ゼロ (#1473)。
-      logger.info(source: feed.id, entry: to_h, message: 'post', delivered:)
+      # ⚠ **`enclosure_url` は出さない（4.24.0 リリース前レビュー）。**JSON の配列の中の読めない URL は
+      # ログのマスクを素通りし、署名が平文で残る（`enclosures` の注意と同じ）。
+      logger.info(source: feed.id, entry: to_h.except(:enclosure_url), message: 'post', delivered:)
     end
 
     alias post shriek
@@ -172,8 +174,14 @@ module TomatoShrieker
       return []
     end
 
+    # ⚠ **http / https だけ（4.24.0 リリース前レビュー）。**Webhook には `image_url` としてそのまま渡るので、
+    # `javascript:` や `file:` を受け側に届けない。相対 URL もここで落ちる。
     def parse_enclosure(url)
-      return Ginseng::URI.parse(url.to_s)
+      uri = Ginseng::URI.parse(url.to_s)
+      return uri if ['http', 'https'].include?(uri.scheme&.downcase) && uri.host.present?
+      logger.warn(source: values[:feed], entry: id, message: 'enclosure dropped',
+        error: 'not http(s)')
+      return nil
     rescue Addressable::URI::InvalidURIError => e
       warn_enclosure_dropped(e)
       return nil
